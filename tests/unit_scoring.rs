@@ -1,4 +1,4 @@
-use app::discovery::entities::{Candidate, Talent, Weights, fuse};
+use app::modules::discovery::entities::{Candidate, Talent, Weights, fuse};
 
 fn talent(id: i64) -> Talent {
     Talent {

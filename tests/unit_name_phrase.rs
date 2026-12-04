@@ -1,4 +1,4 @@
-use app::discovery::entities::{is_a_name, is_worth_showing, reads_like_name};
+use app::modules::discovery::entities::{is_a_name, is_worth_showing, reads_like_name};
 
 #[test]
 fn plain_names_read_as_names() {

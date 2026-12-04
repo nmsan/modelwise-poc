@@ -1,6 +1,6 @@
-use app::discovery::entities::{Facets, Intent, Talent, Weights};
-use app::discovery::testing::{FakeEmbedder, FakeQueryParser, FakeTalentRepository};
-use app::discovery::use_cases::{SearchTalentsAction, SearchTalentsCommand};
+use app::modules::discovery::entities::{Facets, Intent, Talent, Weights};
+use app::modules::discovery::testing::{FakeEmbedder, FakeQueryParser, FakeTalentRepository};
+use app::modules::discovery::use_cases::{SearchTalentsAction, SearchTalentsCommand};
 
 fn roster() -> Vec<Talent> {
     (1..=5)

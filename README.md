@@ -9,7 +9,7 @@ The point it demonstrates, in one line: **facts filter, interpretation ranks.**
 ## Interface
 
 The page is an [Inertia](https://inertiajs.com) view in React and TypeScript
-(`resources/js/discovery/io/ui/SearchView.tsx`), rendered by `search_controller` with its props.
+(`resources/js/modules/discovery/io/ui/SearchView.tsx`), rendered by `search_controller` with its props.
 There is no JSON API in between: changing a filter is an Inertia visit that reloads the
 `results` prop, so the URL always carries the search that produced what is on screen.
 
@@ -76,8 +76,9 @@ every write re-embeds automatically.
 
 ### Layout
 
-Follows the `leavedates-api` convention: a bounded context split into three layers, with
-dependencies pointing inward only.
+Follows the `leavedates-api` convention: every bounded context lives under `src/modules/`,
+split into three layers, with dependencies pointing inward only. `src/` itself keeps only the
+application's wiring — `app.rs`, `config.rs`, `middleware.rs`.
 
 ```
 io  ──▶  use_cases  ──▶  entities
@@ -85,32 +86,32 @@ io  ──▶  use_cases  ──▶  entities
 
 | Path | Role |
 | --- | --- |
-| `src/discovery/entities/` | The domain core: `Intent`, `Facets`, `Talent`, `NameKind`, plus the pure functions `fuse()` and `reads_like_name()`. Depends on nothing — no database, no HTTP, no framework. |
-| `src/discovery/use_cases/` | One action per thing a caster does: `SearchTalentsAction`, `FindTalentByNameAction`, `GetFilterOptionsAction`. Dependencies arrive as contracts. |
-| `src/discovery/use_cases/contracts.rs` | `TalentRepository`, `Embedder`, `QueryParser`. |
-| `src/discovery/io/database/` | `PostgresTalentRepository` — every SQL statement lives here. |
-| `src/discovery/io/ai/` | `VoyageEmbedder`, `LanguageModelQueryParser`. |
-| `src/discovery/io/http/` | `search_controller` — request parsing, the page's props, empty-state copy. |
+| `src/modules/discovery/entities/` | The domain core: `Intent`, `Facets`, `Talent`, `NameKind`, plus the pure functions `fuse()` and `reads_like_name()`. Depends on nothing — no database, no HTTP, no framework. |
+| `src/modules/discovery/use_cases/` | One action per thing a caster does: `SearchTalentsAction`, `FindTalentByNameAction`, `GetFilterOptionsAction`. Dependencies arrive as contracts. |
+| `src/modules/discovery/use_cases/contracts.rs` | `TalentRepository`, `Embedder`, `QueryParser`. |
+| `src/modules/discovery/io/database/` | `PostgresTalentRepository` — every SQL statement lives here. |
+| `src/modules/discovery/io/ai/` | `VoyageEmbedder`, `LanguageModelQueryParser`. |
+| `src/modules/discovery/io/http/` | `search_controller` — request parsing, the page's props, empty-state copy. |
+| `src/modules/discovery/io/database/talent_model.rs` | The framework model, for the embedding sync on write. The `#[model]` macro registers it by struct name, so it needs no `src/models/` of its own — but `laravel make:model` would still scaffold one there. |
+| `src/modules/discovery/testing/` | `FakeTalentRepository`, `FakeEmbedder`, `FakeQueryParser`. |
 | `src/middleware.rs` | `HandleInertiaRequests`, registered on the `web` group in `src/app.rs`. |
-| `src/discovery/testing/` | `FakeTalentRepository`, `FakeEmbedder`, `FakeQueryParser`. |
-| `src/models/talent.rs` | The framework model, for the embedding sync on write. |
 | `database/migrations/` | `talents` with a `vector(1024)` column, HNSW and full-text indexes; `pg_trgm` for name lookup. |
 | `tools/` | `export.sql` + `to_csv.py` + `import.sh`: MySQL dump → Postgres. |
 | `resources/views/app.html` | The Inertia root view: Vite's tags and the mount point. |
 | `resources/css/app.css` | The design's stylesheet, as handed over — no utility framework. |
 
-The frontend follows the same law in TypeScript, laid out as the `leave-dates` mobile app's
-`src/app/auth` is: one bounded context, `io → use-cases → entities`, inward only.
+The frontend is laid out the same way, as the `leave-dates` mobile app's `src/app/auth` is:
+contexts under `resources/js/modules/`, `io → use-cases → entities`, inward only.
 
 | Path | Role |
 | --- | --- |
-| `resources/js/discovery/entities/` | The domain core: `SearchQuery`, `Talent`, `SearchResults`, `Shortlist`, `AgeBand`, plus the pure functions `activeFilterCount`, `clearedFilters`, `relaxedBy`, `explain`, `toggledShortlist`. No React, no Inertia, no browser. |
-| `resources/js/discovery/use-cases/` | One hook per thing a caster does: `useTalentSearch`, `useShortlist`. Dependencies arrive as contracts. |
-| `resources/js/discovery/use-cases/contracts/` | `TalentSearchContract`, `ShortlistStoreContract`, `ActiveRolesContract`. |
-| `resources/js/discovery/io/data-access/` | The adapters: `TalentSearchInertia` (an Inertia visit), `ShortlistStoreBrowser` (`localStorage`), `searchParams`, and a `create*` factory per contract. |
-| `resources/js/discovery/io/ui/` | `SearchView` composes the factories and the hooks; `components/` holds the sidebar, result cards, Wise dock and roles rail; `view-models/` turns domain values into the words on screen. |
-| `resources/js/discovery/testing/` | `FakeTalentSearch`, `FakeShortlistStore`, `FakeActiveRoles`, talent fixtures. |
-| `resources/js/discovery/specs/` | Acceptance features in Gherkin, unit specs per layer, and the layer law. |
+| `resources/js/modules/discovery/entities/` | The domain core: `SearchQuery`, `Talent`, `SearchResults`, `Shortlist`, `AgeBand`, plus the pure functions `activeFilterCount`, `clearedFilters`, `relaxedBy`, `explain`, `toggledShortlist`. No React, no Inertia, no browser. |
+| `resources/js/modules/discovery/use-cases/` | One hook per thing a caster does: `useTalentSearch`, `useShortlist`. Dependencies arrive as contracts. |
+| `resources/js/modules/discovery/use-cases/contracts/` | `TalentSearchContract`, `ShortlistStoreContract`, `ActiveRolesContract`. |
+| `resources/js/modules/discovery/io/data-access/` | The adapters: `TalentSearchInertia` (an Inertia visit), `ShortlistStoreBrowser` (`localStorage`), `searchParams`, and a `create*` factory per contract. |
+| `resources/js/modules/discovery/io/ui/` | `SearchView` composes the factories and the hooks; `components/` holds the sidebar, result cards, Wise dock and roles rail; `view-models/` turns domain values into the words on screen. |
+| `resources/js/modules/discovery/testing/` | `FakeTalentSearch`, `FakeShortlistStore`, `FakeActiveRoles`, talent fixtures. |
+| `resources/js/modules/discovery/specs/` | Acceptance features in Gherkin, unit specs per layer, and the layer law. |
 
 ### Tests
 
@@ -126,10 +127,10 @@ npm run types:check   # TypeScript over resources/js
 | `tests/unit_name_phrase.rs` | Whether a phrase is a name — both apostrophes, accents, initials, descriptions |
 | `tests/use_case_search_talents.rs` | The search use case against fakes |
 | `tests/architecture.rs` | The layer law, the way phparkitect enforces it. Fails the build naming file and line when an import points outward. |
-| `discovery/specs/acceptance/search/` | `search.feature` + its bindings: what the caster searches, filters, widens and relaxes, driven through `FakeTalentSearch`. |
-| `discovery/specs/acceptance/shortlist/` | `shortlist.feature` + its bindings: shortlisting per role, restored and saved through `FakeShortlistStore`. |
-| `discovery/specs/units/` | Entities, the Inertia and `localStorage` adapters, the components and the view-models. |
-| `discovery/specs/architecture.test.ts` | The same layer law over `resources/js`: entities free of React and Inertia, use cases driven by contracts alone. |
+| `resources/js/modules/discovery/specs/acceptance/search/` | `search.feature` + its bindings: what the caster searches, filters, widens and relaxes, driven through `FakeTalentSearch`. |
+| `resources/js/modules/discovery/specs/acceptance/shortlist/` | `shortlist.feature` + its bindings: shortlisting per role, restored and saved through `FakeShortlistStore`. |
+| `resources/js/modules/discovery/specs/units/` | Entities, the Inertia and `localStorage` adapters, the components and the view-models. |
+| `resources/js/modules/discovery/specs/architecture.test.ts` | The same layer law over `resources/js`: entities free of React and Inertia, use cases driven by contracts alone. |
 
 ## Running it
 

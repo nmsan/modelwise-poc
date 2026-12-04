@@ -18,7 +18,10 @@ fn files_in(layer: &str) -> Vec<PathBuf> {
     }
 
     let mut found = Vec::new();
-    walk(Path::new("src/discovery").join(layer).as_path(), &mut found);
+    walk(
+        Path::new("src/modules/discovery").join(layer).as_path(),
+        &mut found,
+    );
 
     assert!(!found.is_empty(), "no source found for the {layer} layer");
 

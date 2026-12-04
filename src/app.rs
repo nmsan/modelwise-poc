@@ -2,9 +2,9 @@ use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 use laravel::inertia;
 
-use crate::discovery::io::ai::voyage_embedder;
-use crate::discovery::io::http;
 use crate::middleware::HandleInertiaRequests;
+use crate::modules::discovery::io::ai::voyage_embedder;
+use crate::modules::discovery::io::http;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
