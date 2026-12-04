@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find talent — Modelwise</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800;125,900&family=Inter+Tight:wght@300;400;500;600;700&display=swap">
+<style>
+  :root{
+    --ink:#0B0F0C; --muted:#5B665F; --muted-2:#3B453F; --muted-3:#6F7A73;
+    --line:#E3E8E4; --line-input:#C9D1CB;
+    --tint:#F3F6F4; --tint-2:#F7FAF8; --photo:#E9EDEA;
+    --green:#18B870; --deep:#04281A; --mint:#BFF3D6; --pale:#EAF8F0; --green-text:#0A6B3D;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  body{margin:0;background:#FFF;color:var(--ink);font-family:'Inter Tight',sans-serif}
+  a{color:var(--ink);text-decoration:none}
+  a:hover{color:var(--green-text)}
+  button{font-family:inherit}
+
+  header.top{display:flex;align-items:center;gap:24px;padding:16px 32px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:#FFF}
+  .wordmark{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:900;font-size:18px;letter-spacing:.6px;padding:12px 0}
+  header.top nav{display:flex;gap:20px;font-size:15px;flex-wrap:wrap}
+  header.top nav a{color:var(--muted);padding:12px 0}
+  header.top nav a.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--green)}
+  .grow{flex-grow:1}
+  .icon-btn{width:44px;height:44px;border-radius:99px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink);background:#FFF}
+  .wise-btn{font-size:14px;font-weight:500;min-height:44px;padding:0 16px;border-radius:99px;border:none;background:var(--deep);color:var(--mint);cursor:pointer}
+  .avatar{width:44px;height:44px;border-radius:99px;background:var(--tint);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+
+  .shell{display:flex;flex-wrap:wrap;align-items:stretch;height:calc(100vh - 77px);min-height:600px}
+
+  aside.search{flex:0 0 300px;height:100%;overflow-y:auto;background:#FFF;border-right:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:16px}
+  .aside-title{font-size:18px;font-weight:600;letter-spacing:-.2px}
+  .seg{display:flex;gap:4px;background:var(--tint);padding:4px;border-radius:12px}
+  .seg button{flex:1;min-height:36px;border:none;border-radius:9px;background:transparent;color:var(--muted-2);font-size:14px;font-weight:500;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:#FFF;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(11,15,12,.06)}
+  .seg.vertical{flex-direction:column;gap:2px}
+  .seg.vertical button{text-align:left;padding:0 10px}
+  label.field{display:flex;flex-direction:column;gap:8px}
+  .field-label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+  .ai-badge{font-size:12px;font-weight:500;padding:2px 8px;border-radius:99px;background:var(--pale);color:var(--green-text)}
+  textarea{font-family:inherit;font-size:15px;line-height:1.45;color:var(--ink);border:1px solid var(--line-input);border-radius:12px;padding:12px 14px;resize:vertical;background:#FFF}
+  .dropzone{min-height:128px;font-size:15px;line-height:1.4;color:var(--muted-2);background:var(--tint-2);border:1px dashed #9AA59E;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+  .search-btn{font-size:15px;font-weight:600;min-height:48px;border-radius:12px;border:none;background:var(--green);color:var(--deep);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+  .rule{border-top:1px solid var(--line);margin-top:4px}
+  .filters-toggle{font-size:15px;font-weight:600;min-height:44px;padding:0;border:none;background:transparent;color:var(--ink);display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
+  .count-pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--ink);color:#FFF}
+  .filters-hint{margin-left:auto;font-size:13px;font-weight:500;color:var(--muted)}
+  .group{display:flex;flex-direction:column;gap:8px}
+  .group-label{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:500}
+  .check{font-size:15px;display:flex;gap:10px;align-items:center;min-height:32px;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--ink)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:14px;padding:8px 12px;border-radius:10px;background:var(--tint);color:var(--muted-2);border:none;cursor:pointer}
+  .chip[aria-pressed="true"]{background:var(--ink);color:#FFF;font-weight:500}
+  select{font-family:inherit;font-size:15px;padding:11px 12px;border-radius:12px;border:1px solid var(--line-input);background:#FFF;color:var(--ink)}
+
+  .results{flex:1 1 560px;min-width:0;height:100%;position:relative;overflow-y:auto;background:var(--tint);display:flex;flex-direction:column}
+  main.pane{flex:0 0 auto;padding:28px 32px 32px}
+  .head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:34px;letter-spacing:-1px;line-height:1.05;font-weight:300}
+  h1 .b{font-weight:700}
+  h1 .dot{font-weight:700;color:var(--green)}
+  .sub{margin:8px 0 0;font-size:15px;color:var(--muted)}
+  .count-row{display:flex;justify-content:space-between;align-items:center;margin:20px 0 14px;gap:12px;flex-wrap:wrap}
+  .count-row .n{color:var(--ink);font-weight:600}
+  .count-row .meta{font-size:15px;color:var(--muted)}
+  .applied{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+  .applied .c{font-size:12px;font-weight:500;padding:4px 9px;border-radius:99px;background:#FFF;border:1px solid var(--line);color:var(--muted-2)}
+  .applied .c b{font-weight:600;color:var(--ink)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;background:#FFF}
+  .card .shot{aspect-ratio:4/5;border-radius:10px;background:var(--photo);display:flex;align-items:flex-end;justify-content:space-between;padding:10px;position:relative;overflow:hidden}
+  .card .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .card .match{position:relative;font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;background:#FFF;color:var(--ink);margin-left:auto}
+  .card .initials{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:600;color:#A9B3AC}
+  .card .body{padding:12px 6px 0;display:flex;flex-direction:column;gap:4px}
+  .card .name{font-size:16px;font-weight:600}
+  .card .meta{font-size:14px;color:var(--muted)}
+  .card .tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;min-height:26px}
+  .tag{font-size:12px;font-weight:500;padding:4px 9px;border-radius:99px;background:var(--tint);color:var(--muted-2)}
+  .tag.green{background:var(--pale);color:var(--green-text)}
+  .add{font-size:14px;min-height:44px;border-radius:10px;margin-top:10px;border:1px solid var(--line-input);background:#FFF;color:var(--ink);cursor:pointer}
+  .add[aria-pressed="true"]{background:var(--pale);border-color:var(--pale);color:var(--green-text);font-weight:600}
+
+  .named{margin:0 0 24px}
+  .named-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+  .named-head h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.2px}
+  .named-note{font-size:13px;color:var(--muted)}
+  .named-note.warn{color:var(--green-text);background:var(--pale);padding:3px 9px;border-radius:99px;font-weight:500}
+  .kind{position:relative;font-size:11px;font-weight:600;padding:4px 8px;border-radius:99px;background:var(--pale);color:var(--green-text);margin-left:auto;text-transform:lowercase}
+  .divider-row{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+  .divider-row span{font-size:13px;color:var(--muted);white-space:nowrap}
+  .divider-row:before,.divider-row:after{content:'';height:1px;background:var(--line);flex:1}
+  .hint{background:#FFF;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:14px;color:var(--muted-2)}
+  .hint b{color:var(--ink)}
+  .state{background:#FFF;border:1px solid var(--line);border-radius:16px;padding:28px}
+  .state h2{margin:0 0 8px;font-size:22px;font-weight:600;letter-spacing:-.3px}
+  .state p{margin:0 0 16px;font-size:15px;color:var(--muted);max-width:46ch}
+  .state .group-label{margin-bottom:10px}
+  .suggest{display:flex;gap:8px;flex-wrap:wrap}
+  .suggest button{font-size:14px;font-weight:500;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line-input);background:#FFF;color:var(--ink);cursor:pointer;text-align:left}
+  .suggest button:hover{border-color:var(--green);color:var(--green-text)}
+
+  .dock{position:sticky;bottom:0;margin-top:auto;z-index:2}
+  .dock-bar{width:100%;min-height:56px;border:none;border-radius:16px 16px 0 0;background:var(--deep);color:var(--mint);display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 20px 12px;cursor:pointer}
+  .grip{width:44px;height:5px;border-radius:99px;background:var(--mint)}
+  .dot-live{width:8px;height:8px;border-radius:99px;background:var(--green)}
+  .wise{height:320px;background:var(--deep);color:#FFF;border-radius:16px 16px 0 0;box-shadow:0 12px 40px rgba(4,40,26,.18);display:flex;flex-direction:column;padding:0 28px 20px}
+  .wise .grab{align-self:center;width:96px;height:28px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .wise-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px}
+  .wise-title{font-size:18px;font-weight:700;letter-spacing:-.3px}
+  .wise-title span{color:var(--green)}
+  .looking{font-size:13px;color:var(--mint)}
+  .context{font-size:13px;font-weight:500;padding:4px 10px;border-radius:99px;background:var(--green);color:var(--deep)}
+  .wise-close{width:44px;height:44px;border-radius:10px;border:1px solid #3B5A4A;background:transparent;color:var(--mint);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .wise-body{flex:1 1 0;min-height:0;display:flex;gap:28px}
+  .wise-thread{flex:6 1 0;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+  .wise-thread .asked{font-size:13px;color:var(--mint)}
+  .wise-thread .agent{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--green);font-weight:500}
+  .wise-thread .t{font-size:20px;font-weight:600;letter-spacing:-.3px;line-height:1.25}
+  .wise-thread .b{font-size:15px;color:var(--pale);line-height:1.5;max-width:520px}
+  .wise-side{flex:5 1 0;min-width:0;border-left:1px solid #3B5A4A;padding-left:28px;display:flex;flex-direction:column;gap:10px}
+  .wise-side .group-label{color:var(--mint)}
+  .tips{display:flex;gap:8px;flex-wrap:wrap}
+  .tips button{font-size:14px;font-weight:500;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid #3B5A4A;background:transparent;color:var(--mint);text-align:left;cursor:pointer}
+  .tips button:hover{border-color:var(--green)}
+  .ask{margin-top:auto;display:flex;align-items:center;gap:10px;border:1px solid #3B5A4A;border-radius:14px;padding:0 6px 0 14px}
+  .ask input{flex-grow:1;min-width:0;border:none;outline:none;font-family:inherit;font-size:15px;padding:13px 0;color:#FFF;background:transparent}
+  .ask button{width:40px;height:40px;border-radius:10px;border:none;background:var(--green);color:var(--deep);display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+  aside.roles{flex:0 0 320px;height:100%;overflow-y:auto;background:#FFF;border-left:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:14px}
+  .roles-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .manage{font-size:14px;font-weight:500;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line-input);background:#FFF;color:var(--ink);cursor:pointer}
+  .roles-hint{font-size:14px;color:var(--muted);line-height:1.5}
+  .role{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:62px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#FFF;cursor:pointer;text-align:left}
+  .role[aria-pressed="true"]{border-color:var(--ink);background:var(--tint)}
+  .role .n{font-size:15px;font-weight:600}
+  .role .p{font-size:13px;color:var(--muted)}
+  .role .c{font-size:13px;font-weight:600;min-width:28px;height:28px;border-radius:99px;background:var(--tint);color:var(--muted-2);display:flex;align-items:center;justify-content:center}
+  .role[aria-pressed="true"] .c{background:var(--ink);color:#FFF}
+
+  @media (max-width:1100px){
+    .shell{height:auto;display:block}
+    aside.search,aside.roles,.results{height:auto;flex:none;width:auto;border:none;border-bottom:1px solid var(--line)}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="wordmark" href="#" aria-label="Modelwise home">MODELWISE</a>
+  <nav>
+    <a href="#">Projects</a>
+    <a href="#" class="on">Talents</a>
+    <a href="#">Creators</a>
+    <a href="#">Clients</a>
+    <a href="#">Brands</a>
+  </nav>
+  <div class="grow"></div>
+  <button class="icon-btn" aria-label="Notifications">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6"></path><path d="M10 19a2 2 0 004 0"></path></svg>
+  </button>
+  <button class="wise-btn" id="wiseToggle" aria-expanded="false">Ask Wise</button>
+  <span class="avatar">B</span>
+</header>
+
+<div class="shell">
+
+  <aside class="search" aria-label="Search">
+    <div class="aside-title">Search</div>
+    <div class="seg" role="group" aria-label="Search mode">
+      <button id="modeDescribe" aria-pressed="true">Describe</button>
+      <button id="modePhoto" aria-pressed="false">Photo</button>
+    </div>
+
+    <label class="field" id="describeField">
+      <span class="field-label">Describe the look <span class="ai-badge">AI</span></span>
+      <textarea id="q" rows="4" placeholder="Man around 30 from Belgium, some acting experience — or a talent&apos;s name"></textarea>
+    </label>
+
+    <div class="dropzone" id="photoField" hidden>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#18B870" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"></path><path d="M7 10l5-5 5 5"></path><path d="M5 19h14"></path></svg>
+      Drop a reference photo, or choose a file
+      <span style="font-size:13px;color:var(--muted)">Not wired in this prototype — the describe mode runs the real search.</span>
+    </div>
+
+    <button class="search-btn" id="go">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      Search
+    </button>
+
+    <div class="rule"></div>
+
+    <button class="filters-toggle" id="filtersToggle" aria-expanded="true">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16"></path><path d="M7 12h10"></path><path d="M10 17h4"></path></svg>
+      Filters <span class="count-pill" id="filterCount">0</span>
+      <span class="filters-hint" id="filtersHint">These exclude</span>
+    </button>
+
+    <div id="filters" style="display:flex;flex-direction:column;gap:18px">
+      <div class="group">
+        <div class="group-label">Show</div>
+        <div class="seg vertical" role="group" aria-label="Show">
+          <button data-scope="all" aria-pressed="true">All talents</button>
+          <button data-scope="photos" aria-pressed="false">With a photo</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-label">Gender</div>
+        <label class="check"><input type="checkbox" value="male" class="gender">Male</label>
+        <label class="check"><input type="checkbox" value="female" class="gender">Female</label>
+      </div>
+
+      <div class="group">
+        <div class="group-label">Age range</div>
+        <div class="chips" id="ages">
+          <button class="chip" data-age="18-24" aria-pressed="false">18-24</button>
+          <button class="chip" data-age="25-34" aria-pressed="false">25-34</button>
+          <button class="chip" data-age="35-44" aria-pressed="false">35-44</button>
+          <button class="chip" data-age="45-54" aria-pressed="false">45-54</button>
+          <button class="chip" data-age="55+" aria-pressed="false">55+</button>
+        </div>
+      </div>
+
+      <label class="group">
+        <span class="group-label">Country</span>
+        <select id="country"><option value="">All countries</option></select>
+      </label>
+
+      <label class="group">
+        <span class="group-label">Hair colour</span>
+        <select id="hair"><option value="">All colours</option></select>
+      </label>
+    </div>
+  </aside>
+
+  <div class="results">
+    <main class="pane">
+      <div class="head-row">
+        <div>
+          <h1><span style="color:var(--muted-3)">Find your</span> <span class="b">talent</span><span class="dot">.</span></h1>
+          <p class="sub">Book real people for a shoot, or license their digital twin.</p>
+        </div>
+        <a href="#" style="font-size:14px;color:var(--green-text);font-weight:500;padding:12px 0">Looking for creators? Go to creator search</a>
+      </div>
+
+      <div class="count-row" id="countRow" hidden>
+        <div class="meta"><span class="n" id="count">0</span> talents match</div>
+        <div class="meta">Sorted by best match</div>
+      </div>
+      <div class="applied" id="applied"></div>
+
+      <div id="out"></div>
+    </main>
+
+    <div class="dock">
+      <button class="dock-bar" id="dockBar">
+        <span class="grip" aria-hidden="true"></span>
+        <span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500">
+          <span class="dot-live" aria-hidden="true"></span><span id="dockLabel">Wise is watching this search</span>
+        </span>
+      </button>
+
+      <section class="wise" id="wisePanel" aria-label="Ask Wise" hidden>
+        <button class="grab" id="wiseGrab" aria-label="Close Wise"><span class="grip" aria-hidden="true"></span></button>
+        <div class="wise-head">
+          <div class="wise-title">Ask Wise<span>.</span></div>
+          <span class="looking">Looking at</span>
+          <span class="context" id="wiseContext">Talent search</span>
+          <div class="grow"></div>
+          <button class="wise-close" id="wiseClose" aria-label="Close Wise">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+          </button>
+        </div>
+        <div class="wise-body">
+          <div class="wise-thread" id="wiseThread">
+            <div class="b">Wise sees what is on this screen. Pick a suggestion or type your own question.</div>
+          </div>
+          <div class="wise-side">
+            <div class="group-label">Suggestions</div>
+            <div class="tips" id="wiseTips"></div>
+            <label class="ask">
+              <span style="position:absolute;width:1px;height:1px;overflow:hidden">Message Wise</span>
+              <input type="text" id="wiseInput" placeholder="Type your question">
+              <button aria-label="Send" id="wiseSend">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>
+              </button>
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <aside class="roles" aria-label="Active roles">
+    <div class="roles-head">
+      <div class="aside-title">Active roles</div>
+      <button class="manage">Manage</button>
+    </div>
+    <div class="roles-hint">Pick a role, then add talents to its shortlist.</div>
+    <div id="roles"></div>
+  </aside>
+
+</div>
+
+<script>
+const CDN = 'https://mdlws.twic.pics/';
+const EXAMPLES = [
+  'Man around 30 from Belgium, some acting experience',
+  'edgy brunette for swimwear, 175cm+',
+  'warm commercial look for a family campaign',
+  'someone who looks like a surfer',
+];
+const ROLES = [
+  { id: 'r1', name: 'Lead — spring campaign', project: 'Northwell · Brussels' },
+  { id: 'r2', name: 'Supporting male', project: 'Northwell · Brussels' },
+  { id: 'r3', name: 'Swimwear editorial', project: 'Maribel · Antwerp' },
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+let shortlists = {};
+let activeRole = 'r1';
+try { shortlists = JSON.parse(localStorage.getItem('shortlists') || '{}'); } catch (e) { shortlists = {}; }
+ROLES.forEach(r => { shortlists[r.id] = shortlists[r.id] || []; });
+
+function saveShortlists() {
+  try { localStorage.setItem('shortlists', JSON.stringify(shortlists)); } catch (e) {}
+}
+
+/* ---------- filter state ---------- */
+function params() {
+  const p = new URLSearchParams();
+  p.set('q', $('q').value.trim());
+  const genders = [...document.querySelectorAll('.gender:checked')].map(c => c.value);
+  if (genders.length) p.set('gender', genders.join(','));
+  const ages = [...document.querySelectorAll('#ages .chip[aria-pressed="true"]')].map(b => b.dataset.age);
+  if (ages.length) p.set('age', ages.join(','));
+  if ($('country').value) p.set('country', $('country').value);
+  if ($('hair').value) p.set('hair', $('hair').value);
+  const scope = document.querySelector('[data-scope][aria-pressed="true"]');
+  if (scope && scope.dataset.scope !== 'all') p.set('scope', scope.dataset.scope);
+  return p;
+}
+
+function activeFilterCount() {
+  return [...document.querySelectorAll('.gender:checked')].length
+    + [...document.querySelectorAll('#ages .chip[aria-pressed="true"]')].length
+    + ($('country').value ? 1 : 0)
+    + ($('hair').value ? 1 : 0)
+    + (document.querySelector('[data-scope][aria-pressed="true"]')?.dataset.scope === 'photos' ? 1 : 0);
+}
+
+/* ---------- rendering ---------- */
+function card(t) {
+  const added = shortlists[activeRole].includes(t.id);
+  const photo = t.profile_picture
+    ? `<img src="${esc(CDN + t.profile_picture)}?twic=v1/cover=360x450" alt="${esc(t.name)}" loading="lazy" onerror="this.remove()">`
+    : `<span class="initials">${esc((t.name || '?').split(/\s+/).slice(0,2).map(w => w[0] || '').join('').toUpperCase())}</span>`;
+  const meta = [t.age, t.country].filter(Boolean).join(' · ');
+  const tag = (t.tag_text || '').split(', ').filter(Boolean)[0];
+  return `<div class="card">
+    <div class="shot">${photo}<span class="match" title="text ${t.text_part} · meaning ${t.semantic_part}">${t.match_percent}%</span></div>
+    <div class="body">
+      <div class="name">${esc(t.name)}</div>
+      <div class="meta">${esc(meta)}</div>
+      <div class="tags">
+        ${tag ? `<span class="tag">${esc(tag)}</span>` : ''}
+        ${t.height ? `<span class="tag">${Math.round(t.height)}cm</span>` : ''}
+      </div>
+    </div>
+    <button class="add" data-add="${t.id}" aria-pressed="${added}">${added ? 'On shortlist' : 'Add to role'}</button>
+  </div>`;
+}
+
+function nameCard(t) {
+  const added = shortlists[activeRole].includes(t.id);
+  const photo = t.profile_picture
+    ? `<img src="${esc(CDN + t.profile_picture)}?twic=v1/cover=360x450" alt="${esc(t.name)}" loading="lazy" onerror="this.remove()">`
+    : `<span class="initials">${esc((t.name || '?').split(/\s+/).slice(0,2).map(w => w[0] || '').join('').toUpperCase())}</span>`;
+  const meta = [t.age, t.country].filter(Boolean).join(' · ');
+  const label = t.kind === 'close' ? 'closest match' : t.kind;
+  return `<div class="card">
+    <div class="shot">${photo}<span class="kind">${esc(label)}</span></div>
+    <div class="body">
+      <div class="name">${esc(t.name)}</div>
+      <div class="meta">${esc(meta)}</div>
+      <div class="tags">${t.height ? `<span class="tag">${Math.round(t.height)}cm</span>` : ''}</div>
+    </div>
+    <button class="add" data-add="${t.id}" aria-pressed="${added}">${added ? 'On shortlist' : 'Add to role'}</button>
+  </div>`;
+}
+
+function renderRoles() {
+  $('roles').innerHTML = ROLES.map(r => `
+    <button class="role" data-role="${r.id}" aria-pressed="${r.id === activeRole}">
+      <span style="display:flex;flex-direction:column;gap:2px;min-width:0">
+        <span class="n">${esc(r.name)}</span>
+        <span class="p">${esc(r.project)}</span>
+      </span>
+      <span class="c">${shortlists[r.id].length}</span>
+    </button>`).join('');
+}
+
+function renderStart() {
+  $('out').innerHTML = `<div class="state">
+      <h2>Describe who you are looking for</h2>
+      <p>Facts you state — gender, age, height, country — filter the roster. Everything else, like a vibe or a campaign type, ranks it.</p>
+      <div class="group-label">Try one of these</div>
+      <div class="suggest">${EXAMPLES.map(e => `<button data-example="${esc(e)}">${esc(e)}</button>`).join('')}</div>
+    </div>`;
+}
+
+function render(data) {
+  const phrase = $('q').value.trim();
+  let named = '';
+
+  if (data.name_matches && data.name_matches.length) {
+    const n = data.name_matches.length;
+    const bypass = data.filters_bypassed
+      ? `<span class="named-note warn">Shown regardless of your filters</span>` : '';
+    named = `<div class="named">
+        <div class="named-head">
+          <h2>${n} talent${n === 1 ? '' : 's'} named &ldquo;${esc(phrase)}&rdquo;</h2>
+          ${bypass}
+        </div>
+        <div class="grid">${data.name_matches.map(nameCard).join('')}</div>
+      </div>`;
+  }
+
+  // A name lookup is navigation: no parse, no ranking, nothing else to show.
+  if (data.name_query) {
+    $('countRow').hidden = true;
+    $('applied').innerHTML = '';
+    $('out').innerHTML = named;
+    return;
+  }
+
+  $('countRow').hidden = false;
+  $('count').textContent = data.count;
+  $('applied').innerHTML = data.applied.length
+    ? data.applied.map(a => `<span class="c"><b>${esc(a.label)}</b></span>`).join('')
+      + `<span class="c">${data.eligible} of ${data.total} eligible</span>`
+    : `<span class="c">No hard constraints — nobody excluded</span>`;
+
+  const unknown = data.unknown_name
+    ? `<div class="hint">No talent named <b>${esc(phrase)}</b>. Showing talents that match it as a description instead.</div>`
+    : '';
+  const divider = named ? `<div class="divider-row"><span>Other talents matching the description</span></div>` : '';
+
+  if (!data.talents.length) {
+    $('out').innerHTML = named + unknown + `<div class="state">
+        <h2>No talents match all your filters</h2>
+        <p>Wise suggests close matches. You decide who goes on the shortlist.</p>
+        <div class="suggest">${data.suggestions.map((s, i) => `<button data-suggest="${i}">${esc(s.label)}</button>`).join('')}</div>
+      </div>`;
+    window.__suggestions = data.suggestions;
+    return;
+  }
+  $('out').innerHTML = named + unknown + divider + `<div class="grid">${data.talents.map(card).join('')}</div>`;
+}
+
+/* ---------- search ---------- */
+async function run() {
+  const p = params();
+  $('filterCount').textContent = activeFilterCount();
+  history.replaceState(null, '', '?' + p.toString());
+
+  if (!p.get('q') && activeFilterCount() === 0) { renderStart(); $('countRow').hidden = true; $('applied').innerHTML = ''; return; }
+
+  $('out').innerHTML = `<div class="state"><h2>Searching…</h2><p>Reading the description, then ranking the roster.</p></div>`;
+  const res = await fetch('/search?' + p.toString());
+  if (!res.ok) { $('out').innerHTML = `<div class="state"><h2>Search failed</h2><p>The server returned ${res.status}.</p></div>`; return; }
+  const data = await res.json();
+  render(data);
+  wiseNote(data);
+}
+
+/* ---------- Wise ---------- */
+function setWise(open) {
+  $('wisePanel').hidden = !open;
+  $('dockBar').hidden = open;
+  $('wiseToggle').textContent = open ? 'Close Wise' : 'Ask Wise';
+  $('wiseToggle').setAttribute('aria-expanded', String(open));
+}
+
+function wiseTips(data) {
+  const tips = [];
+  if (data && data.intent && data.intent.terms) tips.push({ label: 'Why these results?', kind: 'why' });
+  tips.push({ label: 'Widen the search', kind: 'widen' });
+  tips.push({ label: 'Only talents with photos', kind: 'photos' });
+  $('wiseTips').innerHTML = tips.map((t, i) => `<button data-tip="${t.kind}">${esc(t.label)}</button>`).join('');
+}
+
+function wiseNote(data) {
+  $('wiseContext').textContent = data.count ? `${data.count} results` : 'Talent search';
+  const hard = data.applied.map(a => a.label).join(', ') || 'none';
+  const soft = (data.intent && data.intent.terms) || '—';
+  $('wiseThread').innerHTML = `
+    <div class="asked">Looking at this search</div>
+    <div class="agent">Wise</div>
+    <div class="t">${data.count} of ${data.total} talents, best match first</div>
+    <div class="b">Hard constraints, which exclude: <strong>${esc(hard)}</strong>.<br>
+    Ranking signal, which only orders: <strong>${esc(soft)}</strong>.<br>
+    ${data.eligible} talents met the constraints; the top ${data.count} are shown by match.</div>`;
+  wiseTips(data);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+
+  if (t.dataset.example) { $('q').value = t.dataset.example; run(); return; }
+  if (t.dataset.suggest !== undefined) {
+    const s = (window.__suggestions || [])[Number(t.dataset.suggest)];
+    if (!s) return;
+    const a = s.apply;
+    if ('q' in a) $('q').value = a.q;
+    if ('gender' in a) document.querySelectorAll('.gender').forEach(c => { c.checked = false; });
+    if ('age' in a) {
+      document.querySelectorAll('#ages .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+      if (a.age) {
+        const [lo, hi] = a.age.split('-').map(Number);
+        document.querySelectorAll('#ages .chip').forEach(c => {
+          const [cl, ch] = c.dataset.age.replace('+', '-120').split('-').map(Number);
+          if (cl >= lo && ch <= hi) c.setAttribute('aria-pressed', 'true');
+        });
+      }
+    }
+    if ('country' in a) $('country').value = a.country || '';
+    if ('hair' in a) $('hair').value = a.hair || '';
+    run();
+    return;
+  }
+  if (t.dataset.add) {
+    const id = Number(t.dataset.add);
+    const list = shortlists[activeRole];
+    const at = list.indexOf(id);
+    if (at >= 0) list.splice(at, 1); else list.push(id);
+    saveShortlists();
+    t.setAttribute('aria-pressed', String(at < 0));
+    t.textContent = at < 0 ? 'On shortlist' : 'Add to role';
+    renderRoles();
+    return;
+  }
+  if (t.dataset.role) { activeRole = t.dataset.role; renderRoles(); run(); return; }
+  if (t.dataset.scope) {
+    document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+    run(); return;
+  }
+  if (t.dataset.age) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); run(); return; }
+  if (t.dataset.tip) {
+    if (t.dataset.tip === 'widen') {
+      document.querySelectorAll('.gender').forEach(c => { c.checked = false; });
+      document.querySelectorAll('#ages .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+      $('country').value = ''; $('hair').value = '';
+    }
+    if (t.dataset.tip === 'photos') {
+      document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === 'photos')));
+    }
+    run(); return;
+  }
+  if (t.id === 'go') { run(); return; }
+  if (t.id === 'wiseToggle' || t.id === 'dockBar') { setWise($('wisePanel').hidden); return; }
+  if (t.id === 'wiseClose' || t.id === 'wiseGrab') { setWise(false); return; }
+  if (t.id === 'filtersToggle') {
+    const open = $('filters').style.display !== 'none';
+    $('filters').style.display = open ? 'none' : 'flex';
+    t.setAttribute('aria-expanded', String(!open));
+    return;
+  }
+  if (t.id === 'modeDescribe' || t.id === 'modePhoto') {
+    const photo = t.id === 'modePhoto';
+    $('modePhoto').setAttribute('aria-pressed', String(photo));
+    $('modeDescribe').setAttribute('aria-pressed', String(!photo));
+    $('photoField').hidden = !photo;
+    $('describeField').hidden = photo;
+    return;
+  }
+});
+
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run(); });
+['country', 'hair'].forEach(id => $(id).addEventListener('change', run));
+document.querySelectorAll('.gender').forEach(c => c.addEventListener('change', run));
+$('wiseSend').addEventListener('click', () => { const v = $('wiseInput').value.trim(); if (v) { $('q').value = v; $('wiseInput').value = ''; run(); } });
+
+/* ---------- boot ---------- */
+(async function init() {
+  renderRoles();
+  const res = await fetch('/facets');
+  if (res.ok) {
+    const f = await res.json();
+    $('country').insertAdjacentHTML('beforeend', f.countries.map(c => `<option value="${esc(c.value)}">${esc(c.value)} (${c.count})</option>`).join(''));
+    $('hair').insertAdjacentHTML('beforeend', f.hair_colours.map(c => `<option value="${esc(c.value)}">${esc(c.value)} (${c.count})</option>`).join(''));
+  }
+  const url = new URLSearchParams(location.search);
+  if (url.get('q')) $('q').value = url.get('q');
+  if (url.get('country')) $('country').value = url.get('country');
+  if (url.get('hair')) $('hair').value = url.get('hair');
+  (url.get('gender') || '').split(',').filter(Boolean).forEach(g => {
+    const box = document.querySelector(`.gender[value="${g}"]`); if (box) box.checked = true;
+  });
+  (url.get('age') || '').split(',').filter(Boolean).forEach(a => {
+    const chip = document.querySelector(`#ages .chip[data-age="${a}"]`); if (chip) chip.setAttribute('aria-pressed', 'true');
+  });
+  $('filterCount').textContent = activeFilterCount();
+  if (url.get('q') || activeFilterCount()) run(); else renderStart();
+})();
+</script>
+</body>
+</html>
