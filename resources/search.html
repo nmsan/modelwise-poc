@@ -325,6 +325,7 @@ const ROLES = [
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 
+let inFlight = 0;
 let shortlists = {};
 let activeRole = 'r1';
 try { shortlists = JSON.parse(localStorage.getItem('shortlists') || '{}'); } catch (e) { shortlists = {}; }
@@ -366,7 +367,7 @@ function card(t) {
   const meta = [t.age, t.country].filter(Boolean).join(' · ');
   const tag = (t.tag_text || '').split(', ').filter(Boolean)[0];
   return `<div class="card">
-    <div class="shot">${photo}<span class="match" title="text ${t.text_part} · meaning ${t.semantic_part}">${t.match_percent}%</span></div>
+    <div class="shot">${photo}${t.ranked ? `<span class="match" title="keywords ${t.text_part} · meaning ${t.semantic_part} · completeness ${t.completeness_part}">${t.match_percent}%</span>` : ''}</div>
     <div class="body">
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${esc(meta)}</div>
@@ -417,8 +418,7 @@ function renderStart() {
     </div>`;
 }
 
-function render(data) {
-  const phrase = $('q').value.trim();
+function render(data, phrase) {
   let named = '';
 
   if (data.name_matches && data.name_matches.length) {
@@ -469,16 +469,28 @@ function render(data) {
 /* ---------- search ---------- */
 async function run() {
   const p = params();
+  const phrase = p.get('q') || '';
+  const token = ++inFlight;
   $('filterCount').textContent = activeFilterCount();
   history.replaceState(null, '', '?' + p.toString());
 
-  if (!p.get('q') && activeFilterCount() === 0) { renderStart(); $('countRow').hidden = true; $('applied').innerHTML = ''; return; }
+  if (!phrase && activeFilterCount() === 0) { renderStart(); $('countRow').hidden = true; $('applied').innerHTML = ''; return; }
 
   $('out').innerHTML = `<div class="state"><h2>Searching…</h2><p>Reading the description, then ranking the roster.</p></div>`;
-  const res = await fetch('/search?' + p.toString());
-  if (!res.ok) { $('out').innerHTML = `<div class="state"><h2>Search failed</h2><p>The server returned ${res.status}.</p></div>`; return; }
-  const data = await res.json();
-  render(data);
+
+  let data;
+  try {
+    const res = await fetch('/search?' + p.toString());
+    if (!res.ok) throw new Error(`the server returned ${res.status}`);
+    data = await res.json();
+  } catch (error) {
+    if (token !== inFlight) return;
+    $('out').innerHTML = `<div class="state"><h2>Search failed</h2><p>${esc(error.message)}. Try again.</p></div>`;
+    return;
+  }
+
+  if (token !== inFlight) return;
+  render(data, phrase);
   wiseNote(data);
 }
 

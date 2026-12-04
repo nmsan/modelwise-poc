@@ -53,17 +53,16 @@ reaches the embedding now.
 ## Architecture
 
 ```
-GET /search?q=...&mode=hybrid
-   │
-   ├─ src/intent.rs      phrase → IntentSpec {hard: filters, terms: ranking, unmapped}
-   │                     OpenAI or Anthropic, switchable via INTENT_PROVIDER.
-   │                     On failure: ranks on the raw phrase instead of returning everyone.
-   │
-   ├─ hard constraints → .filter(Talent::height.ge(175.0)) ...   these exclude
-   │
-   └─ soft terms       → Talent::search(terms).hybrid().weights(1.0, 1.5)
-                         text half:     Postgres full-text over `profile`
-                         semantic half: pgvector cosine over `embedding` (1024d, HNSW)
+GET /search?q=...&gender=&age=&country=&hair=&scope=
+   |
+   +- find_talent_by_name_action   name or id -> matches, before any model call
+   |
+   +- language_model_query_parser  phrase -> hard constraints + ranking terms
+   |
+   +- hard constraints  -> SQL filters                         these exclude
+   |
+   +- ranking terms     -> vector top-240 UNION full-text top-120
+                           fused: text + meaning + completeness
 ```
 
 Embeddings come from Voyage `voyage-3.5` (1024 dimensions), registered as the
@@ -160,3 +159,19 @@ Worth raising with the client — these distort any search, before ranking enter
   proposal's `Σ(facet_weight × tag_confidence)` needs the vision pipeline's output.
 - No golden set, so the hybrid weights (`1.0` text, `1.5` semantic) and
   `min_similarity` (`0.35`) are starting guesses, not tuned values.
+
+## Known limits
+
+**The keyword half does not reorder results.** `tools/import.sql` builds each profile from a
+template, so every matching profile scores an almost identical `ts_rank` (0.09910 across 799 rows
+for "blond hair"). After normalisation the text half adds a constant and cannot change the order.
+The union retrieval added in the accuracy pass means keyword-only matches now reach the candidate
+pool, which improves recall, but ranking is still effectively vector-plus-completeness. Fixing it
+properly means giving profiles real variation -- LLM-synthesised prose, as the production
+`embedding_text` already is -- not another change to the query.
+
+**Adult searches default to 16 and over.** 342 of 2,817 talents are minors, and before this default
+an attribute query such as "blond hair blue eyes" returned 18 minors in its top 24. State an age
+to override it; the constraint is always shown.
+
+**The weights are untuned.** 1.0 text, 1.5 meaning, 0.4 completeness. They need a golden set.

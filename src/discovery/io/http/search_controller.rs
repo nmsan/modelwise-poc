@@ -140,6 +140,7 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
             weights: Weights {
                 text: input.text_weight.unwrap_or(Weights::default().text),
                 semantic: input.semantic_weight.unwrap_or(Weights::default().semantic),
+                ..Weights::default()
             },
             limit: 24,
         })

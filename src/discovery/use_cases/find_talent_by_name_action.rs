@@ -1,4 +1,6 @@
-use crate::discovery::entities::{NameKind, NameMatch, is_a_name, reads_like_name};
+use crate::discovery::entities::{
+    NameKind, NameMatch, is_a_name, is_worth_showing, reads_like_name,
+};
 
 use super::contracts::TalentRepository;
 
@@ -56,6 +58,7 @@ impl<R: TalentRepository> FindTalentByNameAction<R> {
 
         let matches = found
             .into_iter()
+            .filter(|(_, score)| is_worth_showing(needle, *score))
             .map(|(talent, score)| NameMatch {
                 talent,
                 kind: NameKind::from_score(score),

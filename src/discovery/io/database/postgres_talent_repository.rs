@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use laravel::db::{self, Builder, col};
 
 use crate::discovery::entities::{Candidate, Facets, Intent, Scope, Talent};
@@ -6,8 +8,8 @@ use crate::discovery::use_cases::{FilterOption, FilterOptions};
 
 const NAME_SIMILARITY_FLOOR: f64 = 0.38;
 const EXACT_NAME: f64 = 1.0;
-const NAME_STARTS_WITH: f64 = 0.92;
-const NAME_CONTAINS: f64 = 0.85;
+const WHOLE_NAME_WORD: f64 = 0.95;
+const NAME_CONTAINS_MID_WORD: f64 = 0.3;
 
 const COLUMNS: [&str; 12] = [
     "id",
@@ -111,8 +113,20 @@ impl PostgresTalentRepository {
             query = query.filter(col("country").eq(country));
         }
 
-        if let Some(hair) = facets.hair_color.as_deref() {
+        if let Some(hair) = facets
+            .hair_color
+            .as_deref()
+            .or(intent.hair_color.as_deref())
+        {
             query = query.filter(col("hair_color").contains(hair));
+        }
+
+        if let Some(eyes) = intent.eye_color.as_deref() {
+            query = query.filter(col("eye_color").contains(eyes));
+        }
+
+        if let Some(ethnicity) = intent.ethnicity.as_deref() {
+            query = query.filter(col("ethnicity").contains(ethnicity));
         }
 
         if let Some(tattoos) = intent.tattoos {
@@ -133,7 +147,10 @@ impl TalentRepository for PostgresTalentRepository {
     }
 
     async fn count_matching(&self, intent: &Intent, facets: &Facets) -> laravel::Result<u64> {
-        Self::constrained(intent, facets).count().await
+        Self::constrained(intent, facets)
+            .filter(col("embedding").is_not_null())
+            .count()
+            .await
     }
 
     async fn candidates(
@@ -147,10 +164,10 @@ impl TalentRepository for PostgresTalentRepository {
         let text = db::search(["profile", "tag_text"], terms).websearch();
         let vector = embedding.to_vec();
 
-        let rows: Vec<ScoredRow> = Self::constrained(intent, facets)
+        let nearest: Vec<ScoredRow> = Self::constrained(intent, facets)
             .select(COLUMNS)
             .add_select([
-                text.relevance().alias("text_score"),
+                text.clone().relevance().alias("text_score"),
                 col("embedding").cosine_distance(&vector).alias("distance"),
             ])
             .filter(col("embedding").is_not_null())
@@ -159,8 +176,25 @@ impl TalentRepository for PostgresTalentRepository {
             .get()
             .await?;
 
-        Ok(rows
+        let worded: Vec<ScoredRow> = Self::constrained(intent, facets)
+            .select(COLUMNS)
+            .add_select([
+                text.clone().relevance().alias("text_score"),
+                col("embedding").cosine_distance(&vector).alias("distance"),
+            ])
+            .filter(col("embedding").is_not_null())
+            .filter(text.clone())
+            .order_by(text)
+            .limit(limit / 2)
+            .get()
+            .await?;
+
+        let mut seen = HashSet::new();
+
+        Ok(nearest
             .into_iter()
+            .chain(worded)
+            .filter(|row| seen.insert(row.id))
             .map(|row| {
                 let text_score = f64::from(row.text_score.unwrap_or(0.0));
                 let distance = row.distance.unwrap_or(1.0);
@@ -198,13 +232,17 @@ impl TalentRepository for PostgresTalentRepository {
     }
 
     async fn by_name(&self, needle: &str, limit: u64) -> laravel::Result<Vec<(Talent, f64)>> {
-        let contains = format!("%{needle}%");
-        let prefix = format!("{needle}%");
+        let escaped = needle
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        let contains = format!("%{escaped}%");
+        let whole_word = format!("\\m{}\\M", regex_escape(needle));
 
         let score = db::raw!(
             "CASE WHEN lower(name) = {needle} THEN {EXACT_NAME} \
-                  WHEN lower(name) LIKE {prefix} THEN {NAME_STARTS_WITH} \
-                  WHEN lower(name) LIKE {contains} THEN {NAME_CONTAINS} \
+                  WHEN lower(name) ~ {whole_word} THEN {WHOLE_NAME_WORD} \
+                  WHEN lower(name) LIKE {contains} THEN {NAME_CONTAINS_MID_WORD} \
                   ELSE similarity(lower(name), {needle}) END"
         );
 
@@ -272,4 +310,17 @@ async fn options(column: &str, limit: u64) -> laravel::Result<Vec<FilterOption>>
             count: row.count,
         })
         .collect())
+}
+
+fn regex_escape(value: &str) -> String {
+    value
+        .chars()
+        .flat_map(|c| {
+            if "\\.^$|()[]{}*+?".contains(c) {
+                vec!['\\', c]
+            } else {
+                vec![c]
+            }
+        })
+        .collect()
 }

@@ -60,6 +60,7 @@ fn weights_shift_the_order() {
         Weights {
             text: 10.0,
             semantic: 1.0,
+            completeness: 0.0,
         },
         10,
     );
@@ -77,6 +78,7 @@ fn text_relevance_is_normalised_against_the_best_in_the_set() {
         Weights {
             text: 1.0,
             semantic: 0.0,
+            completeness: 0.0,
         },
         10,
     );
@@ -102,4 +104,48 @@ fn a_distance_beyond_one_never_scores_negative() {
     let ranked = fuse(vec![candidate(1, 0.0, 1.8)], Weights::default(), 10);
 
     assert!(ranked[0].semantic_part >= 0.0);
+}
+
+#[test]
+fn a_fuller_profile_outranks_a_sparse_one_at_equal_relevance() {
+    let sparse = Candidate {
+        talent: talent(1),
+        text_score: 1.0,
+        distance: 0.2,
+    };
+    let full = Candidate {
+        talent: Talent {
+            gender: Some("female".into()),
+            age: Some(28),
+            height: Some(176.0),
+            country: Some("Belgium".into()),
+            city: Some("Brussels".into()),
+            hair_color: Some("blond".into()),
+            eye_color: Some("blue".into()),
+            profile_picture: Some("a.jpg".into()),
+            tag_text: "Fashion".into(),
+            ..talent(2)
+        },
+        text_score: 1.0,
+        distance: 0.2,
+    };
+
+    let ranked = fuse(vec![sparse, full], Weights::default(), 10);
+
+    assert_eq!(ranked[0].talent.id, 2);
+    assert!(ranked[0].completeness_part > ranked[1].completeness_part);
+}
+
+#[test]
+fn an_unranked_set_is_marked_and_scores_nothing() {
+    let unranked = vec![Candidate {
+        talent: talent(1),
+        text_score: 0.0,
+        distance: 1.0,
+    }];
+
+    let result = fuse(unranked, Weights::default(), 10);
+
+    assert!(!result[0].ranked);
+    assert_eq!(result[0].completeness_part, 0.0);
 }

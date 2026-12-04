@@ -23,6 +23,20 @@ pub struct Candidate {
     pub distance: f64,
 }
 
+impl Talent {
+    pub fn recorded_attributes(&self) -> usize {
+        usize::from(self.gender.is_some())
+            + usize::from(self.age.is_some())
+            + usize::from(self.height.is_some())
+            + usize::from(self.country.is_some())
+            + usize::from(self.city.is_some())
+            + usize::from(self.hair_color.is_some())
+            + usize::from(self.eye_color.is_some())
+            + usize::from(self.profile_picture.is_some())
+            + usize::from(!self.tag_text.is_empty())
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct ScoredTalent {
     #[serde(flatten)]
@@ -30,4 +44,6 @@ pub struct ScoredTalent {
     pub match_percent: i32,
     pub text_part: f64,
     pub semantic_part: f64,
+    pub completeness_part: f64,
+    pub ranked: bool,
 }

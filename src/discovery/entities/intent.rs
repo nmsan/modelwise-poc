@@ -17,11 +17,19 @@ pub struct Intent {
     #[serde(default)]
     pub country: Option<String>,
     #[serde(default)]
+    pub hair_color: Option<String>,
+    #[serde(default)]
+    pub eye_color: Option<String>,
+    #[serde(default)]
+    pub ethnicity: Option<String>,
+    #[serde(default)]
     pub tattoos: Option<bool>,
     #[serde(default)]
     pub unmapped: Vec<String>,
     #[serde(default)]
     pub parsed: bool,
+    #[serde(default)]
+    pub adults_by_default: bool,
 }
 
 impl Intent {
@@ -39,6 +47,9 @@ impl Intent {
             || self.age_min.is_some()
             || self.age_max.is_some()
             || self.country.is_some()
+            || self.hair_color.is_some()
+            || self.eye_color.is_some()
+            || self.ethnicity.is_some()
             || self.tattoos.is_some()
     }
 }

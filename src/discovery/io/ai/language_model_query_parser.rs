@@ -37,10 +37,14 @@ const SYSTEM: &str = "You split a casting search phrase into hard constraints an
 
 HARD constraints are facts a talent reports about themselves. Only these fields:
 gender (\"female\" or \"male\"), height_min/height_max (centimetres), age_min/age_max (years),
-country (full name), tattoos (true or false).
+country (full name), hair_color, eye_color, ethnicity, tattoos (true or false).
 
-Everything else -- vibe, look, hair, eyes, build, styling, suitability, campaign type --
-is SOFT. Put it in \"terms\" as a short phrase. Soft criteria must never become hard
+hair_color, eye_color and ethnicity are recorded fields, so a stated colour such as
+\"blond hair\" or \"blue eyes\" is HARD. Use one plain word: blond, brown, black, red,
+grey, blue, green, brown, hazel. A figurative or comparative use (\"sun-bleached\",
+\"darker than\") stays SOFT.
+
+Everything else -- vibe, look, build, styling, suitability, campaign type -- is SOFT. Put it in \"terms\" as a short phrase. Soft criteria must never become hard
 constraints: they rank results, they do not exclude anyone.
 
 Convert units: 5'10\" is 178, 6 foot is 183.
@@ -56,7 +60,7 @@ otherwise children rank into adult searches.
 List any word you could not place in \"unmapped\".
 
 Reply with only this JSON object, no prose:
-{\"terms\":\"\",\"gender\":null,\"height_min\":null,\"height_max\":null,\"age_min\":null,\"age_max\":null,\"country\":null,\"tattoos\":null,\"unmapped\":[]}";
+{\"terms\":\"\",\"gender\":null,\"height_min\":null,\"height_max\":null,\"age_min\":null,\"age_max\":null,\"country\":null,\"hair_color\":null,\"eye_color\":null,\"ethnicity\":null,\"tattoos\":null,\"unmapped\":[]}";
 
 #[derive(Clone, Copy)]
 pub struct LanguageModelQueryParser;

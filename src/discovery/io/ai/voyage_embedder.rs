@@ -19,8 +19,8 @@ struct Embedding {
 #[derive(Clone, Copy)]
 pub struct VoyageEmbedder;
 
-impl Embedder for VoyageEmbedder {
-    async fn embed(&self, texts: Vec<String>) -> laravel::Result<Vec<Vec<f32>>> {
+impl VoyageEmbedder {
+    async fn call(&self, texts: Vec<String>, input_type: &str) -> laravel::Result<Vec<Vec<f32>>> {
         let (key, model) = {
             let config = laravel::config();
             let ai = config.section::<Ai>();
@@ -30,7 +30,7 @@ impl Embedder for VoyageEmbedder {
 
         let response: Response = client::post("https://api.voyageai.com/v1/embeddings")
             .token(&key)
-            .json(json!({ "input": texts, "model": model, "input_type": "document" }))
+            .json(json!({ "input": texts, "model": model, "input_type": input_type }))
             .ensure_successful()
             .await?
             .json()?;
@@ -39,8 +39,14 @@ impl Embedder for VoyageEmbedder {
     }
 }
 
+impl Embedder for VoyageEmbedder {
+    async fn embed(&self, texts: Vec<String>) -> laravel::Result<Vec<Vec<f32>>> {
+        self.call(texts, "query").await
+    }
+}
+
 pub async fn embed_for_indexing(texts: Vec<String>) -> laravel::Result<Vec<Vector>> {
-    let vectors = VoyageEmbedder.embed(texts).await?;
+    let vectors = VoyageEmbedder.call(texts, "document").await?;
 
     Ok(vectors.into_iter().map(Vector::from).collect())
 }

@@ -3,6 +3,7 @@ use crate::discovery::entities::{Facets, Intent, ScoredTalent, Weights, fuse};
 use super::contracts::{Embedder, QueryParser, TalentRepository};
 
 const CANDIDATES: u64 = 240;
+const ADULT_FROM: i32 = 16;
 
 pub struct SearchTalentsCommand {
     pub phrase: String,
@@ -36,11 +37,16 @@ impl<R: TalentRepository, E: Embedder, P: QueryParser> SearchTalentsAction<R, E,
     pub async fn execute(&self, command: SearchTalentsCommand) -> laravel::Result<SearchOutcome> {
         let phrase = command.phrase.trim();
 
-        let intent = if phrase.is_empty() {
+        let mut intent = if phrase.is_empty() {
             Intent::default()
         } else {
             self.parser.parse(phrase).await
         };
+
+        if intent.age_min.is_none() && intent.age_max.is_none() && command.facets.ages.is_empty() {
+            intent.age_min = Some(ADULT_FROM);
+            intent.adults_by_default = true;
+        }
 
         let total = self.talents.count().await?;
         let eligible = self

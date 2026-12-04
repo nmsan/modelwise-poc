@@ -1,4 +1,4 @@
-use app::discovery::entities::{is_a_name, reads_like_name};
+use app::discovery::entities::{is_a_name, is_worth_showing, reads_like_name};
 
 #[test]
 fn plain_names_read_as_names() {
@@ -73,4 +73,29 @@ fn a_short_description_is_held_back_by_its_score_not_by_the_word_list() {
         is_a_name("edgy brunette", 0.9),
         "if a talent really were named this, it would match"
     );
+}
+
+#[test]
+fn a_short_needle_never_shows_a_fuzzy_match() {
+    assert!(
+        !is_worth_showing("red", 0.6),
+        "three letters trigram-match half the roster"
+    );
+    assert!(!is_worth_showing("tan", 0.7));
+    assert!(
+        is_worth_showing("red", 0.95),
+        "a whole name word still shows"
+    );
+}
+
+#[test]
+fn a_long_needle_still_tolerates_a_typo() {
+    assert!(is_worth_showing("Ngirabatwarre", 0.6));
+    assert!(is_worth_showing("Karim Azoug", 0.6));
+}
+
+#[test]
+fn one_word_takes_the_exclusive_path_only_on_a_whole_name() {
+    assert!(is_a_name("Karim", 0.95), "a whole first name");
+    assert!(!is_a_name("red", 0.6), "a fragment of someone else's name");
 }
