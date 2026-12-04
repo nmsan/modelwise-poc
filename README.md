@@ -1,4 +1,4 @@
-# Talent search POC — Laravel Rust + pgvector + Voyage
+# Talent search POC — Laravel Rust + Inertia/React + pgvector + Voyage
 
 A working proof of the ranking model proposed in `../docs/search-revamp-proposal.md`,
 built on [Laravel for Rust](https://laravel.com/rust) 0.1.5 over **2,817 real talents**
@@ -7,6 +7,11 @@ imported from the 2026-12-03 production dump.
 The point it demonstrates, in one line: **facts filter, interpretation ranks.**
 
 ## Interface
+
+The page is an [Inertia](https://inertiajs.com) view in React and TypeScript
+(`resources/js/discovery/io/ui/SearchView.tsx`), rendered by `search_controller` with its props.
+There is no JSON API in between: changing a filter is an Inertia visit that reloads the
+`results` prop, so the URL always carries the search that produced what is on screen.
 
 The page follows the client's chosen design — **variant F** from the Modelwise 3.0 design
 (`Talents.dc.html`, "Find talent (chosen layout: variant F)"): Modelwise header, a 300px Search
@@ -53,7 +58,7 @@ reaches the embedding now.
 ## Architecture
 
 ```
-GET /search?q=...&gender=&age=&country=&hair=&scope=
+GET /?q=...&gender=&age=&country=&hair=&scope=   ->  Inertia page `Talents/Search`
    |
    +- find_talent_by_name_action   name or id -> matches, before any model call
    |
@@ -85,16 +90,34 @@ io  ──▶  use_cases  ──▶  entities
 | `src/discovery/use_cases/contracts.rs` | `TalentRepository`, `Embedder`, `QueryParser`. |
 | `src/discovery/io/database/` | `PostgresTalentRepository` — every SQL statement lives here. |
 | `src/discovery/io/ai/` | `VoyageEmbedder`, `LanguageModelQueryParser`. |
-| `src/discovery/io/http/` | `search_controller` — request parsing, view models, empty-state copy. |
+| `src/discovery/io/http/` | `search_controller` — request parsing, the page's props, empty-state copy. |
+| `src/middleware.rs` | `HandleInertiaRequests`, registered on the `web` group in `src/app.rs`. |
 | `src/discovery/testing/` | `FakeTalentRepository`, `FakeEmbedder`, `FakeQueryParser`. |
 | `src/models/talent.rs` | The framework model, for the embedding sync on write. |
 | `database/migrations/` | `talents` with a `vector(1024)` column, HNSW and full-text indexes; `pg_trgm` for name lookup. |
 | `tools/` | `export.sql` + `to_csv.py` + `import.sh`: MySQL dump → Postgres. |
+| `resources/views/app.html` | The Inertia root view: Vite's tags and the mount point. |
+| `resources/css/app.css` | The design's stylesheet, as handed over — no utility framework. |
+
+The frontend follows the same law in TypeScript, laid out as the `leave-dates` mobile app's
+`src/app/auth` is: one bounded context, `io → use-cases → entities`, inward only.
+
+| Path | Role |
+| --- | --- |
+| `resources/js/discovery/entities/` | The domain core: `SearchQuery`, `Talent`, `SearchResults`, `Shortlist`, `AgeBand`, plus the pure functions `activeFilterCount`, `clearedFilters`, `relaxedBy`, `explain`, `toggledShortlist`. No React, no Inertia, no browser. |
+| `resources/js/discovery/use-cases/` | One hook per thing a caster does: `useTalentSearch`, `useShortlist`. Dependencies arrive as contracts. |
+| `resources/js/discovery/use-cases/contracts/` | `TalentSearchContract`, `ShortlistStoreContract`, `ActiveRolesContract`. |
+| `resources/js/discovery/io/data-access/` | The adapters: `TalentSearchInertia` (an Inertia visit), `ShortlistStoreBrowser` (`localStorage`), `searchParams`, and a `create*` factory per contract. |
+| `resources/js/discovery/io/ui/` | `SearchView` composes the factories and the hooks; `components/` holds the sidebar, result cards, Wise dock and roles rail; `view-models/` turns domain values into the words on screen. |
+| `resources/js/discovery/testing/` | `FakeTalentSearch`, `FakeShortlistStore`, `FakeActiveRoles`, talent fixtures. |
+| `resources/js/discovery/specs/` | Acceptance features in Gherkin, unit specs per layer, and the layer law. |
 
 ### Tests
 
 ```shell
-cargo test            # 18 tests, no database or API key needed
+cargo test            # 26 tests, no database or API key needed
+npm test              # 85 tests over resources/js, no browser needed
+npm run types:check   # TypeScript over resources/js
 ```
 
 | Suite | Covers |
@@ -103,11 +126,15 @@ cargo test            # 18 tests, no database or API key needed
 | `tests/unit_name_phrase.rs` | Whether a phrase is a name — both apostrophes, accents, initials, descriptions |
 | `tests/use_case_search_talents.rs` | The search use case against fakes |
 | `tests/architecture.rs` | The layer law, the way phparkitect enforces it. Fails the build naming file and line when an import points outward. |
+| `discovery/specs/acceptance/search/` | `search.feature` + its bindings: what the caster searches, filters, widens and relaxes, driven through `FakeTalentSearch`. |
+| `discovery/specs/acceptance/shortlist/` | `shortlist.feature` + its bindings: shortlisting per role, restored and saved through `FakeShortlistStore`. |
+| `discovery/specs/units/` | Entities, the Inertia and `localStorage` adapters, the components and the view-models. |
+| `discovery/specs/architecture.test.ts` | The same layer law over `resources/js`: entities free of React and Inertia, use cases driven by contracts alone. |
 
 ## Running it
 
 Prerequisites: Rust (the project pins stable via `rust-toolchain.toml`; the framework
-needs ≥ 1.99), Docker, and the production dump restored into local MySQL as `models`.
+needs ≥ 1.99), Node, Docker, and the production dump restored into local MySQL as `models`.
 
 ```shell
 # 1. Postgres with pgvector
@@ -124,10 +151,17 @@ cargo run -- migrate
 # 4. Embed every talent with Voyage (~45s for 2,817 rows)
 cargo run -- search:import Talent
 
-# 5. Serve
+# 5. Build the frontend
+npm install
+npm run build
+
+# 6. Serve
 cargo run
 # then open http://127.0.0.1:8000
 ```
+
+While working on the page, run `npm run dev` beside `cargo run`: Vite serves the assets with
+React Fast Refresh, and the root view points at it until you stop it.
 
 Keys live in `.env`, copied from the workspace `.env`. `.env` is gitignored.
 

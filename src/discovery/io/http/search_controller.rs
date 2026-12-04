@@ -1,4 +1,4 @@
-use laravel::axum::response::Html;
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::routing::Router;
 use serde::Serialize;
@@ -10,8 +10,7 @@ use crate::discovery::io::ai::{LanguageModelQueryParser, VoyageEmbedder};
 use crate::discovery::io::database::PostgresTalentRepository;
 use crate::discovery::use_cases::contracts::TalentRepository;
 use crate::discovery::use_cases::{
-    FilterOptions, FindTalentByNameAction, GetFilterOptionsAction, SearchTalentsAction,
-    SearchTalentsCommand,
+    FindTalentByNameAction, GetFilterOptionsAction, SearchTalentsAction, SearchTalentsCommand,
 };
 
 fn search_talents()
@@ -28,9 +27,7 @@ fn find_by_name() -> FindTalentByNameAction<PostgresTalentRepository> {
 }
 
 pub fn routes(route: &mut Router) {
-    route.get("/", page);
-    route.get("/search", search_handler);
-    route.get("/facets", facets_handler);
+    route.get("/", search_page);
 }
 
 #[laravel::query]
@@ -95,10 +92,53 @@ fn parse_ages(value: &Option<String>) -> Vec<AgeBand> {
         .collect()
 }
 
-async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Json<Results>> {
-    let phrase = input.q.trim().to_string();
+#[derive(Serialize)]
+pub struct QueryView {
+    q: String,
+    genders: Vec<String>,
+    ages: Vec<String>,
+    country: String,
+    hair: String,
+    scope: &'static str,
+}
 
-    let facets = Facets {
+async fn search_page(Query(input): Query<SearchInput>) -> laravel::Result<Page> {
+    let phrase = input.q.trim().to_string();
+    let facets = facets_from(&input);
+
+    let query = QueryView {
+        q: phrase.clone(),
+        genders: facets.genders.clone(),
+        ages: parse_list(&input.age),
+        country: facets.country.clone().unwrap_or_default(),
+        hair: facets.hair_color.clone().unwrap_or_default(),
+        scope: match facets.scope {
+            Scope::WithPhoto => "photos",
+            Scope::Everyone => "all",
+        },
+    };
+
+    let results = match phrase.is_empty() && facets.is_empty() {
+        true => None,
+        false => Some(results(&phrase, &facets, &input).await?),
+    };
+
+    Ok(inertia::render(
+        "discovery/Search",
+        props! {
+            query,
+            results,
+            filters => inertia::once(async || {
+                GetFilterOptionsAction::new(PostgresTalentRepository)
+                    .execute()
+                    .await
+            }),
+        },
+    ))
+}
+
+fn facets_from(input: &SearchInput) -> Facets {
+    Facets {
         genders: parse_list(&input.gender),
         ages: parse_ages(&input.age),
         country: input.country.clone().filter(|c| !c.is_empty()),
@@ -107,35 +147,33 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
             Some("photos") => Scope::WithPhoto,
             _ => Scope::Everyone,
         },
-    };
+    }
+}
 
-    let found = find_by_name().execute(&phrase).await?;
+async fn results(phrase: &str, facets: &Facets, input: &SearchInput) -> laravel::Result<Results> {
+    let found = find_by_name().execute(phrase).await?;
 
     if found.is_name_query {
         let total = PostgresTalentRepository.count().await?;
-        let filters_set = facets.active_count() > 0;
 
-        return Ok(Json(Results {
-            intent: Intent {
-                terms: phrase,
-                ..Intent::default()
-            },
+        return Ok(Results {
+            intent: Intent::unparsed(phrase),
             applied: vec![],
             total,
             eligible: total,
             count: 0,
             talents: vec![],
             suggestions: vec![],
-            filters_bypassed: filters_set,
+            filters_bypassed: facets.active_count() > 0,
             name_query: true,
             unknown_name: false,
             name_matches: found.matches,
-        }));
+        });
     }
 
     let outcome = search_talents()
         .execute(SearchTalentsCommand {
-            phrase: phrase.clone(),
+            phrase: phrase.to_string(),
             facets: facets.clone(),
             weights: Weights {
                 text: input.text_weight.unwrap_or(Weights::default().text),
@@ -148,9 +186,9 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
 
     let intent = outcome.intent;
 
-    Ok(Json(Results {
-        applied: applied(&intent, &facets),
-        suggestions: suggestions(&phrase, &intent, &facets, outcome.talents.is_empty()),
+    Ok(Results {
+        applied: applied(&intent, facets),
+        suggestions: suggestions(phrase, &intent, facets, outcome.talents.is_empty()),
         total: outcome.total,
         eligible: outcome.eligible,
         count: outcome.talents.len(),
@@ -160,7 +198,7 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
         name_query: false,
         filters_bypassed: false,
         intent,
-    }))
+    })
 }
 
 fn applied(intent: &Intent, facets: &Facets) -> Vec<Constraint> {
@@ -302,16 +340,4 @@ fn suggestions(phrase: &str, intent: &Intent, facets: &Facets, empty: bool) -> V
     });
 
     out
-}
-
-async fn facets_handler() -> laravel::Result<Json<FilterOptions>> {
-    let options = GetFilterOptionsAction::new(PostgresTalentRepository)
-        .execute()
-        .await?;
-
-    Ok(Json(options))
-}
-
-async fn page() -> Html<&'static str> {
-    Html(include_str!("../../../../resources/search.html"))
 }
