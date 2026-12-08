@@ -43,6 +43,13 @@
   .ai-badge{font-size:12px;font-weight:500;padding:2px 8px;border-radius:99px;background:var(--pale);color:var(--green-text)}
   textarea{font-family:inherit;font-size:15px;line-height:1.45;color:var(--ink);border:1px solid var(--line-input);border-radius:12px;padding:12px 14px;resize:vertical;background:#FFF}
   .dropzone{min-height:128px;font-size:15px;line-height:1.4;color:var(--muted-2);background:var(--tint-2);border:1px dashed #9AA59E;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+  .photo-field{display:flex;flex-direction:column;gap:10px}
+  .dropzone{cursor:pointer}
+  .dropzone.over{border-color:var(--green);background:#EAF7F0}
+  .drop-empty{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .photo-preview{max-width:100%;max-height:220px;border-radius:10px;object-fit:contain}
+  .photo-remove{align-self:flex-start;font-size:13px;border:none;background:none;color:var(--muted-2);text-decoration:underline;cursor:pointer;padding:0}
+  .photo-note{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#FFF}
   .search-btn{font-size:15px;font-weight:600;min-height:48px;border-radius:12px;border:none;background:var(--green);color:var(--deep);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
   .rule{border-top:1px solid var(--line);margin-top:4px}
   .filters-toggle{font-size:15px;font-weight:600;min-height:44px;padding:0;border:none;background:transparent;color:var(--ink);display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
@@ -73,7 +80,7 @@
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
   .card{border:1px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;background:#FFF}
-  .card .shot{aspect-ratio:4/5;border-radius:10px;background:var(--photo);display:flex;align-items:flex-end;justify-content:space-between;padding:10px;position:relative;overflow:hidden}
+  .card .shot{display:flex;aspect-ratio:4/5;border-radius:10px;background:var(--photo);display:flex;align-items:flex-end;justify-content:space-between;padding:10px;position:relative;overflow:hidden}
   .card .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .card .match{position:relative;font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;background:#FFF;color:var(--ink);margin-left:auto}
   .card .initials{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:600;color:#A9B3AC}
@@ -82,6 +89,10 @@
   .card .meta{font-size:14px;color:var(--muted)}
   .card .tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;min-height:26px}
   .tag{font-size:12px;font-weight:500;padding:4px 9px;border-radius:99px;background:var(--tint);color:var(--muted-2)}
+  .tag.trait{background:transparent;border:1px solid var(--tint);color:var(--muted-2)}
+  .pf-traits{margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--muted-2)}
+  .pf-traits li{margin:2px 0}
+  .pf-traits li.avoid{text-decoration:line-through}
   .tag.green{background:var(--pale);color:var(--green-text)}
   .add{font-size:14px;min-height:44px;border-radius:10px;margin-top:10px;border:1px solid var(--line-input);background:#FFF;color:var(--ink);cursor:pointer}
   .add[aria-pressed="true"]{background:var(--pale);border-color:var(--pale);color:var(--green-text);font-weight:600}
@@ -143,6 +154,48 @@
   .role .c{font-size:13px;font-weight:600;min-width:28px;height:28px;border-radius:99px;background:var(--tint);color:var(--muted-2);display:flex;align-items:center;justify-content:center}
   .role[aria-pressed="true"] .c{background:var(--ink);color:#FFF}
 
+  .card .open{all:unset;display:flex;flex-direction:column;cursor:pointer;border-radius:10px}
+  .card .open:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+  .card .open:hover .name{color:var(--green-text)}
+  .card .body > span{display:block}
+  .card .tags{display:flex !important}
+
+  dialog.profile{position:fixed;inset:0 0 0 auto;margin:0;height:100vh;max-height:100vh;width:min(560px,100vw);max-width:100vw;border:none;padding:0;background:#FFF;color:var(--ink);box-shadow:-12px 0 40px rgba(11,15,12,.16);overflow:hidden}
+  dialog.profile::backdrop{background:rgba(11,15,12,.32)}
+  dialog.profile[open]{display:flex;flex-direction:column;animation:slide-in .18s ease-out}
+  @keyframes slide-in{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+  .pf-top{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+  .pf-top .crumb{font-size:13px;color:var(--muted)}
+  .pf-close{margin-left:auto;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#FFF;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .pf-scroll{flex:1 1 auto;overflow-y:auto;padding:20px 24px 28px}
+  .pf-hero{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:start}
+  .pf-photo{aspect-ratio:4/5;border-radius:14px;background:var(--photo);position:relative;overflow:hidden}
+  .pf-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .pf-photo .initials{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;font-weight:600;color:#A9B3AC}
+  .pf-name{margin:4px 0 6px;font-size:28px;font-weight:700;letter-spacing:-.6px;line-height:1.1}
+  .pf-where{font-size:15px;color:var(--muted);margin:0 0 14px}
+  .pf-quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .pf-match{display:flex;flex-direction:column;gap:6px;background:var(--tint-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .pf-match .top{display:flex;align-items:baseline;gap:8px}
+  .pf-match .pct{font-size:22px;font-weight:700;letter-spacing:-.4px}
+  .pf-match .lbl{font-size:13px;color:var(--muted)}
+  .pf-bars{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;font-size:12px;color:var(--muted-2)}
+  .pf-bars .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+  .pf-bars .bar i{display:block;height:100%;background:var(--green)}
+  .pf-section{margin-top:24px}
+  .pf-section h3{margin:0 0 10px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:500}
+  .pf-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0}
+  .pf-facts div{background:var(--tint);border-radius:10px;padding:10px 12px}
+  .pf-facts dt{font-size:12px;color:var(--muted);margin:0 0 2px}
+  .pf-facts dd{margin:0;font-size:15px;font-weight:600;text-transform:none}
+  .pf-facts dd.cap::first-letter{text-transform:uppercase}
+  .pf-empty{font-size:14px;color:var(--muted)}
+  .pf-foot{display:flex;gap:10px;align-items:center;padding:14px 24px;border-top:1px solid var(--line);background:#FFF}
+  .pf-foot .add{margin:0;flex:1;padding:0 16px}
+  .pf-foot .id{font-size:12px;color:var(--muted)}
+  .pf-state{padding:40px 24px;color:var(--muted)}
+  @media (max-width:560px){ .pf-hero{grid-template-columns:1fr} .pf-photo{max-width:260px} }
+
   @media (max-width:1100px){
     .shell{height:auto;display:block}
     aside.search,aside.roles,.results{height:auto;flex:none;width:auto;border:none;border-bottom:1px solid var(--line)}
@@ -182,10 +235,21 @@
       <textarea id="q" rows="4" placeholder="Man around 30 from Belgium, some acting experience — or a talent&apos;s name"></textarea>
     </label>
 
-    <div class="dropzone" id="photoField" hidden>
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#18B870" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"></path><path d="M7 10l5-5 5 5"></path><path d="M5 19h14"></path></svg>
-      Drop a reference photo, or choose a file
-      <span style="font-size:13px;color:var(--muted)">Not wired in this prototype — the describe mode runs the real search.</span>
+    <div class="photo-field" id="photoField" hidden>
+      <label class="dropzone" id="dropzone" for="photoInput">
+        <span id="dropEmpty" class="drop-empty">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#18B870" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"></path><path d="M7 10l5-5 5 5"></path><path d="M5 19h14"></path></svg>
+          Drop a reference photo, or choose a file
+          <span style="font-size:13px;color:var(--muted)">Talents who look most like it come first. Gender and age are never read from a photo: set them in Filters.</span>
+        </span>
+        <img id="photoPreview" class="photo-preview" alt="Your reference photo" hidden>
+      </label>
+      <input type="file" id="photoInput" accept="image/*" hidden>
+      <button type="button" class="photo-remove" id="photoRemove" hidden>Remove photo</button>
+      <label class="field">
+        <span class="field-label">Add details <span style="font-weight:400;color:var(--muted)">(optional)</span></span>
+        <input id="photoNote" class="photo-note" placeholder="e.g. must have long hair, based in Belgium">
+      </label>
     </div>
 
     <button class="search-btn" id="go">
@@ -308,6 +372,17 @@
 
 </div>
 
+<dialog class="profile" id="profile" aria-labelledby="pfName">
+  <div class="pf-top">
+    <span class="crumb">Talent profile</span>
+    <button class="pf-close" id="pfClose" aria-label="Close profile">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+    </button>
+  </div>
+  <div class="pf-scroll" id="pfBody"></div>
+  <div class="pf-foot" id="pfFoot" hidden></div>
+</dialog>
+
 <script>
 const CDN = 'https://mdlws.twic.pics/';
 const EXAMPLES = [
@@ -326,6 +401,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 
 let inFlight = 0;
+let seen = {};          // talents rendered on screen, by id: their match breakdown for the profile
+let profileToken = 0;
+let shownProfile = null;  // the talent whose profile is open, once loaded
 let shortlists = {};
 let activeRole = 'r1';
 try { shortlists = JSON.parse(localStorage.getItem('shortlists') || '{}'); } catch (e) { shortlists = {}; }
@@ -336,15 +414,58 @@ function saveShortlists() {
 }
 
 /* ---------- filter state ---------- */
+/* ---------- reference photo ---------- */
+let refPhoto = null;
+const photoMode = () => $('modePhoto').getAttribute('aria-pressed') === 'true';
+
+// Shrunk in the browser before upload: 1024px on the long side is plenty to read a face, and
+// keeps the request far below the server's body limit.
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+async function usePhoto(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  try {
+    refPhoto = await shrink(file);
+  } catch {
+    $('out').innerHTML = `<div class="state"><h2>That file can't be read as a photo</h2><p>Try a JPEG or PNG.</p></div>`;
+    return;
+  }
+  $('photoPreview').src = refPhoto;
+  $('photoPreview').hidden = false;
+  $('dropEmpty').hidden = true;
+  $('photoRemove').hidden = false;
+  run();
+}
+
+function clearPhoto() {
+  refPhoto = null;
+  $('photoInput').value = '';
+  $('photoPreview').hidden = true;
+  $('dropEmpty').hidden = false;
+  $('photoRemove').hidden = true;
+}
+
 function params() {
   const p = new URLSearchParams();
-  p.set('q', $('q').value.trim());
+  p.set('q', (photoMode() ? $('photoNote') : $('q')).value.trim());
   const genders = [...document.querySelectorAll('.gender:checked')].map(c => c.value);
   if (genders.length) p.set('gender', genders.join(','));
   const ages = [...document.querySelectorAll('#ages .chip[aria-pressed="true"]')].map(b => b.dataset.age);
   if (ages.length) p.set('age', ages.join(','));
   if ($('country').value) p.set('country', $('country').value);
   if ($('hair').value) p.set('hair', $('hair').value);
+  // Trial switches carried from the page URL: ?analyzed=1 limits results to talents analyzed
+  // into traits; ?trait_weight=0 ranks without traits, for a side-by-side comparison.
+  const page = new URLSearchParams(location.search);
+  for (const key of ['analyzed', 'trait_weight']) if (page.has(key)) p.set(key, page.get(key));
   const scope = document.querySelector('[data-scope][aria-pressed="true"]');
   if (scope && scope.dataset.scope !== 'all') p.set('scope', scope.dataset.scope);
   return p;
@@ -366,16 +487,20 @@ function card(t) {
     : `<span class="initials">${esc((t.name || '?').split(/\s+/).slice(0,2).map(w => w[0] || '').join('').toUpperCase())}</span>`;
   const meta = [t.age, t.country].filter(Boolean).join(' · ');
   const tag = (t.tag_text || '').split(', ').filter(Boolean)[0];
+  seen[t.id] = t;
   return `<div class="card">
-    <div class="shot">${photo}${t.ranked ? `<span class="match" title="keywords ${t.text_part} · meaning ${t.semantic_part} · completeness ${t.completeness_part}">${t.match_percent}%</span>` : ''}</div>
-    <div class="body">
-      <div class="name">${esc(t.name)}</div>
-      <div class="meta">${esc(meta)}</div>
-      <div class="tags">
+    <button class="open" data-open="${t.id}" aria-label="Open ${esc(t.name)}'s profile">
+    <span class="shot">${photo}${t.ranked ? `<span class="match" title="keywords ${t.text_part} · meaning ${t.semantic_part} · photo ${t.photo_part} · traits ${t.trait_part} · preferred values ${t.preference_part} · completeness ${t.completeness_part}">${t.match_percent}%</span>` : ''}</span>
+    <span class="body">
+      <span class="name">${esc(t.name)}</span>
+      <span class="meta">${esc(meta)}</span>
+      <span class="tags">
         ${tag ? `<span class="tag">${esc(tag)}</span>` : ''}
         ${t.height ? `<span class="tag">${Math.round(t.height)}cm</span>` : ''}
-      </div>
-    </div>
+        ${(t.matched_traits || []).slice(0, 2).map(m => `<span class="tag trait" title="${esc(m)}">✓ ${esc(m.split(': ')[1].split(' (')[0])}</span>`).join('')}
+      </span>
+    </span>
+    </button>
     <button class="add" data-add="${t.id}" aria-pressed="${added}">${added ? 'On shortlist' : 'Add to role'}</button>
   </div>`;
 }
@@ -387,13 +512,16 @@ function nameCard(t) {
     : `<span class="initials">${esc((t.name || '?').split(/\s+/).slice(0,2).map(w => w[0] || '').join('').toUpperCase())}</span>`;
   const meta = [t.age, t.country].filter(Boolean).join(' · ');
   const label = t.kind === 'close' ? 'closest match' : t.kind;
+  seen[t.id] = t;
   return `<div class="card">
-    <div class="shot">${photo}<span class="kind">${esc(label)}</span></div>
-    <div class="body">
-      <div class="name">${esc(t.name)}</div>
-      <div class="meta">${esc(meta)}</div>
-      <div class="tags">${t.height ? `<span class="tag">${Math.round(t.height)}cm</span>` : ''}</div>
-    </div>
+    <button class="open" data-open="${t.id}" aria-label="Open ${esc(t.name)}'s profile">
+    <span class="shot">${photo}<span class="kind">${esc(label)}</span></span>
+    <span class="body">
+      <span class="name">${esc(t.name)}</span>
+      <span class="meta">${esc(meta)}</span>
+      <span class="tags">${t.height ? `<span class="tag">${Math.round(t.height)}cm</span>` : ''}</span>
+    </span>
+    </button>
     <button class="add" data-add="${t.id}" aria-pressed="${added}">${added ? 'On shortlist' : 'Add to role'}</button>
   </div>`;
 }
@@ -419,6 +547,7 @@ function renderStart() {
 }
 
 function render(data, phrase) {
+  seen = {};
   let named = '';
 
   if (data.name_matches && data.name_matches.length) {
@@ -444,8 +573,14 @@ function render(data, phrase) {
 
   $('countRow').hidden = false;
   $('count').textContent = data.count;
-  $('applied').innerHTML = data.applied.length
-    ? data.applied.map(a => `<span class="c"><b>${esc(a.label)}</b></span>`).join('')
+  // Named looks filter too: show them beside the column filters.
+  const looks = (data.requirements || [])
+    .filter(r => r.requirement.strength !== 'prefer')
+    .map(r => (r.requirement.strength === 'avoid' ? 'no ' : '') + `${r.requirement.facet.replace(/\./g, ' ')}: ${r.requirement.value}`)
+    .filter((label, i, all) => all.indexOf(label) === i);
+  const chips = data.applied.map(a => a.label).concat(looks);
+  $('applied').innerHTML = chips.length
+    ? chips.map(label => `<span class="c"><b>${esc(label)}</b></span>`).join('')
       + `<span class="c">${data.eligible} of ${data.total} eligible</span>`
     : `<span class="c">No hard constraints — nobody excluded</span>`;
 
@@ -455,8 +590,11 @@ function render(data, phrase) {
   const divider = named ? `<div class="divider-row"><span>Other talents matching the description</span></div>` : '';
 
   if (!data.talents.length) {
+    const nobody = (data.unknown_looks || []).length
+      ? `<p>No analyzed talent has <b>${data.unknown_looks.map(esc).join('</b>, <b>')}</b>.</p>`
+      : '';
     $('out').innerHTML = named + unknown + `<div class="state">
-        <h2>No talents match all your filters</h2>
+        <h2>No talents match all your filters</h2>${nobody}
         <p>Wise suggests close matches. You decide who goes on the shortlist.</p>
         <div class="suggest">${data.suggestions.map((s, i) => `<button data-suggest="${i}">${esc(s.label)}</button>`).join('')}</div>
       </div>`;
@@ -466,21 +604,183 @@ function render(data, phrase) {
   $('out').innerHTML = named + unknown + divider + `<div class="grid">${data.talents.map(card).join('')}</div>`;
 }
 
+/* ---------- profile ---------- */
+const cap = s => s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : s;
+const num = n => (n === null || n === undefined) ? null : (Math.round(n * 10) / 10).toString().replace(/\.0$/, '');
+
+function initials(name) {
+  return (name || '?').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+}
+
+function facts(rows) {
+  const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== '');
+  if (!shown.length) return `<p class="pf-empty">Nothing recorded.</p>`;
+  return `<dl class="pf-facts">${shown.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="cap">${esc(v)}</dd></div>`).join('')}</dl>`;
+}
+
+function matchBox(hit) {
+  if (!hit || !hit.ranked) return '';
+  const parts = [['Traits', hit.trait_part], ['Meaning', hit.semantic_part], ['Keywords', hit.text_part], ['Photo', hit.photo_part], ['Preferred values', hit.preference_part], ['Completeness', hit.completeness_part]]
+    .filter(([k, v]) => (k !== 'Preferred values' && k !== 'Traits') || v > 0);
+  const reasons = [...(hit.matched_traits || []).map(m => `<li>✓ ${esc(m)}</li>`), ...(hit.avoided_traits || []).map(m => `<li class="avoid">✗ ${esc(m)}</li>`)];
+  const max = Math.max(...parts.map(([, v]) => v || 0), 0.0001);
+  return `<div class="pf-match" aria-label="Match for this search">
+      <div class="top"><span class="pct">${hit.match_percent}%</span><span class="lbl">match for this search</span></div>
+      <div class="pf-bars">${parts.map(([k, v]) => `<span>${k}</span><span class="bar"><i style="width:${Math.round(100 * Math.max(v || 0, 0) / max)}%"></i></span>`).join('')}</div>
+      ${reasons.length ? `<ul class="pf-traits" aria-label="Traits matched">${reasons.join('')}</ul>` : ''}
+    </div>`;
+}
+
+function profileHtml(t, hit) {
+  const photo = t.profile_picture
+    ? `<span class="initials" aria-hidden="true">${esc(initials(t.name))}</span><img src="${esc(CDN + t.profile_picture)}?twic=v1/cover=600x750" alt="${esc(t.name)}" onerror="this.remove()">`
+    : `<span class="initials">${esc(initials(t.name))}</span>`;
+  const where = [t.city && cap(t.city), t.country].filter(Boolean).join(', ');
+  const quick = [
+    t.gender && cap(t.gender),
+    t.age && `${t.age} years`,
+    t.height && `${Math.round(t.height)}cm`,
+  ].filter(Boolean);
+  const bust = [t.chest, t.waist, t.hips].every(v => v !== null && v !== undefined)
+    ? `${num(t.chest)} – ${num(t.waist)} – ${num(t.hips)} cm` : null;
+
+  return `
+    <div class="pf-hero">
+      <div class="pf-photo">${photo}</div>
+      <div>
+        <h2 class="pf-name" id="pfName">${esc(t.name)}</h2>
+        <p class="pf-where">${esc(where || 'Location not recorded')}</p>
+        <div class="pf-quick">${quick.map(q => `<span class="tag">${esc(q)}</span>`).join('')}</div>
+        ${matchBox(hit)}
+      </div>
+    </div>
+
+    <section class="pf-section">
+      <h3>Appearance</h3>
+      ${facts([
+        ['Height', t.height ? `${Math.round(t.height)} cm` : null],
+        ['Hair', t.hair_color === 'none' ? 'Bald' : (t.hair_color === 'other' ? null : t.hair_color)],
+        ['Eyes', t.eye_color],
+        ['Ethnicity (self-reported)', t.ethnicity],
+      ])}
+    </section>
+
+    <section class="pf-section">
+      <h3>Measurements &amp; sizes</h3>
+      ${facts([
+        ['Chest – waist – hips', bust],
+        ['Chest', bust ? null : (t.chest ? `${num(t.chest)} cm` : null)],
+        ['Waist', bust ? null : (t.waist ? `${num(t.waist)} cm` : null)],
+        ['Hips', bust ? null : (t.hips ? `${num(t.hips)} cm` : null)],
+        ['Top size', t.clothing_size_top],
+        ['Cup size', t.cup_size],
+        ['Shoe size (EU)', num(t.shoe_size)],
+      ])}
+    </section>
+
+    <section class="pf-section">
+      <h3>Tattoos &amp; piercings</h3>
+      ${facts([
+        ['Tattoos', t.tattoos ? 'Yes' : 'No'],
+        ['Piercings', t.piercings ? 'Yes' : 'No'],
+      ])}
+    </section>
+
+    <section class="pf-section">
+      <h3>Work &amp; skills</h3>
+      ${t.tags.length
+        ? `<div class="chips">${t.tags.map(tag => `<span class="tag">${esc(tag)}</span>`).join('')}</div>`
+        : `<p class="pf-empty">No skills or work types recorded.</p>`}
+    </section>`;
+}
+
+function profileFoot(t) {
+  const added = shortlists[activeRole].includes(t.id);
+  const role = ROLES.find(r => r.id === activeRole);
+  $('pfFoot').hidden = false;
+  $('pfFoot').innerHTML = `
+    <button class="add" data-add="${t.id}" aria-pressed="${added}">${added ? 'On shortlist' : 'Add to role'} · ${esc(role ? role.name : '')}</button>
+    <span class="id">ID ${esc(t.id)}</span>`;
+}
+
+async function openProfile(id, { push = true } = {}) {
+  const token = ++profileToken;
+  const dialog = $('profile');
+  const hit = seen[id];
+
+  $('pfFoot').hidden = true;
+  $('pfBody').innerHTML = hit
+    ? `<div class="pf-hero"><div class="pf-photo"><span class="initials">${esc(initials(hit.name))}</span></div><div><h2 class="pf-name" id="pfName">${esc(hit.name)}</h2><p class="pf-where">Loading profile…</p></div></div>`
+    : `<div class="pf-state" id="pfName">Loading profile…</div>`;
+  if (!dialog.open) dialog.showModal();
+
+  if (push) {
+    const url = new URLSearchParams(location.search);
+    url.set('talent', id);
+    history.pushState({ talent: id }, '', '?' + url.toString());
+  }
+
+  let t;
+  try {
+    const res = await fetch('/talents/' + encodeURIComponent(id));
+    if (res.status === 404) throw new Error('This talent is no longer on the roster');
+    if (!res.ok) throw new Error(`The server returned ${res.status}`);
+    t = await res.json();
+  } catch (error) {
+    if (token !== profileToken) return;
+    $('pfBody').innerHTML = `<div class="pf-state"><h2 class="pf-name" id="pfName">Profile unavailable</h2><p>${esc(error.message)}.</p></div>`;
+    return;
+  }
+
+  if (token !== profileToken) return;
+  shownProfile = t;
+  $('pfBody').innerHTML = profileHtml(t, seen[t.id] || hit);
+  $('pfBody').scrollTop = 0;
+  profileFoot(t);
+}
+
+function closeProfile({ pop = true } = {}) {
+  const dialog = $('profile');
+  profileToken++;
+  shownProfile = null;
+  if (dialog.open) dialog.close();
+  if (pop) {
+    const url = new URLSearchParams(location.search);
+    if (url.has('talent')) {
+      url.delete('talent');
+      history.pushState(null, '', '?' + url.toString());
+    }
+  }
+}
+
 /* ---------- search ---------- */
 async function run() {
   const p = params();
   const phrase = p.get('q') || '';
   const token = ++inFlight;
   $('filterCount').textContent = activeFilterCount();
-  history.replaceState(null, '', '?' + p.toString());
+  // ?talent= is present exactly while a profile is open; keep it through the search's own rewrite.
+  const openTalent = new URLSearchParams(location.search).get('talent');
+  if (openTalent) p.set('talent', openTalent);
+  history.replaceState(history.state, '', '?' + p.toString());
+  p.delete('talent');
 
-  if (!phrase && activeFilterCount() === 0) { renderStart(); $('countRow').hidden = true; $('applied').innerHTML = ''; return; }
+  const byPhoto = photoMode() && refPhoto;
+  if (!byPhoto && !phrase && activeFilterCount() === 0) { renderStart(); $('countRow').hidden = true; $('applied').innerHTML = ''; return; }
 
-  $('out').innerHTML = `<div class="state"><h2>Searching…</h2><p>Reading the description, then ranking the roster.</p></div>`;
+  $('out').innerHTML = byPhoto
+    ? `<div class="state"><h2>Looking at your photo…</h2><p>Reading what it shows, then ranking the roster. This takes up to half a minute.</p></div>`
+    : `<div class="state"><h2>Searching…</h2><p>Reading the description, then ranking the roster.</p></div>`;
 
   let data;
   try {
-    const res = await fetch('/search?' + p.toString());
+    const res = byPhoto
+      ? await fetch('/search/photo?' + p.toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ photo: refPhoto }),
+        })
+      : await fetch('/search?' + p.toString());
     if (!res.ok) throw new Error(`the server returned ${res.status}`);
     data = await res.json();
   } catch (error) {
@@ -491,7 +791,18 @@ async function run() {
 
   if (token !== inFlight) return;
   render(data, phrase);
+  if ((data.pictured || []).length) {
+    const shown = data.pictured.slice(0, 12).map(esc).join(', ');
+    const more = data.pictured.length > 12 ? ` and ${data.pictured.length - 12} more` : '';
+    $('out').insertAdjacentHTML('afterbegin', `<div class="hint">Read from your photo: <b>${shown}</b>${more}. Talents sharing more of these, and looking more like the photo, come first.</div>`);
+  }
   wiseNote(data);
+
+  // A profile opened from a link loads before the results; add its match once they arrive.
+  const t = shownProfile;
+  if (t && $('profile').open && seen[t.id] && !document.querySelector('.pf-match')) {
+    $('pfBody').innerHTML = profileHtml(t, seen[t.id]);
+  }
 }
 
 /* ---------- Wise ---------- */
@@ -513,13 +824,18 @@ function wiseTips(data) {
 function wiseNote(data) {
   $('wiseContext').textContent = data.count ? `${data.count} results` : 'Talent search';
   const hard = data.applied.map(a => a.label).join(', ') || 'none';
-  const soft = (data.intent && data.intent.terms) || '—';
+  const soft = (data.intent && (data.intent.meaning || data.intent.terms)) || '—';
+  const prefer = data.intent && data.intent.prefer
+    ? Object.entries(data.intent.prefer).filter(([, v]) => v).map(([k, v]) => `${k.replace('_color', '')} “${v}”`).join(', ')
+    : '';
   $('wiseThread').innerHTML = `
     <div class="asked">Looking at this search</div>
     <div class="agent">Wise</div>
     <div class="t">${data.count} of ${data.total} talents, best match first</div>
     <div class="b">Hard constraints, which exclude: <strong>${esc(hard)}</strong>.<br>
     Ranking signal, which only orders: <strong>${esc(soft)}</strong>.<br>
+    ${prefer ? `Preferred, which lifts without excluding: <strong>${esc(prefer)}</strong>.<br>` : ''}
+    ${(data.requirements || []).length ? `Read as traits: <strong>${data.requirements.map(r => `${r.requirement.strength === 'avoid' ? 'not ' : ''}${r.requirement.facet.replace(/\./g, ' ')} ${r.requirement.value}${r.matches.length ? '' : ' (no talent described this way yet)'}`).map(esc).join(', ')}</strong>.<br>` : ''}
     ${data.eligible} talents met the constraints; the top ${data.count} are shown by match.</div>`;
   wiseTips(data);
 }
@@ -529,6 +845,8 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t) return;
 
+  if (t.dataset.open) { openProfile(t.dataset.open); return; }
+  if (t.id === 'pfClose') { closeProfile(); return; }
   if (t.dataset.example) { $('q').value = t.dataset.example; run(); return; }
   if (t.dataset.suggest !== undefined) {
     const s = (window.__suggestions || [])[Number(t.dataset.suggest)];
@@ -557,8 +875,12 @@ document.addEventListener('click', e => {
     const at = list.indexOf(id);
     if (at >= 0) list.splice(at, 1); else list.push(id);
     saveShortlists();
-    t.setAttribute('aria-pressed', String(at < 0));
-    t.textContent = at < 0 ? 'On shortlist' : 'Add to role';
+    const role = ROLES.find(r => r.id === activeRole);
+    document.querySelectorAll(`[data-add="${id}"]`).forEach(b => {
+      b.setAttribute('aria-pressed', String(at < 0));
+      const label = at < 0 ? 'On shortlist' : 'Add to role';
+      b.textContent = b.closest('#pfFoot') && role ? `${label} · ${role.name}` : label;
+    });
     renderRoles();
     return;
   }
@@ -580,6 +902,7 @@ document.addEventListener('click', e => {
     run(); return;
   }
   if (t.id === 'go') { run(); return; }
+  if (t.id === 'photoRemove') { clearPhoto(); run(); return; }
   if (t.id === 'wiseToggle' || t.id === 'dockBar') { setWise($('wisePanel').hidden); return; }
   if (t.id === 'wiseClose' || t.id === 'wiseGrab') { setWise(false); return; }
   if (t.id === 'filtersToggle') {
@@ -599,9 +922,22 @@ document.addEventListener('click', e => {
 });
 
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run(); });
+$('photoNote').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+$('photoInput').addEventListener('change', e => usePhoto(e.target.files[0]));
+['dragenter', 'dragover'].forEach(type => $('dropzone').addEventListener(type, e => { e.preventDefault(); $('dropzone').classList.add('over'); }));
+['dragleave', 'drop'].forEach(type => $('dropzone').addEventListener(type, () => $('dropzone').classList.remove('over')));
+$('dropzone').addEventListener('drop', e => { e.preventDefault(); usePhoto(e.dataTransfer.files[0]); });
 ['country', 'hair'].forEach(id => $(id).addEventListener('change', run));
 document.querySelectorAll('.gender').forEach(c => c.addEventListener('change', run));
 $('wiseSend').addEventListener('click', () => { const v = $('wiseInput').value.trim(); if (v) { $('q').value = v; $('wiseInput').value = ''; run(); } });
+
+// Esc closes the dialog natively; keep the URL in step. A click on the backdrop closes it too.
+$('profile').addEventListener('cancel', e => { e.preventDefault(); closeProfile(); });
+$('profile').addEventListener('click', e => { if (e.target === $('profile')) closeProfile(); });
+window.addEventListener('popstate', () => {
+  const id = new URLSearchParams(location.search).get('talent');
+  if (id) openProfile(id, { push: false }); else closeProfile({ pop: false });
+});
 
 /* ---------- boot ---------- */
 (async function init() {
@@ -624,6 +960,7 @@ $('wiseSend').addEventListener('click', () => { const v = $('wiseInput').value.t
   });
   $('filterCount').textContent = activeFilterCount();
   if (url.get('q') || activeFilterCount()) run(); else renderStart();
+  if (url.get('talent')) openProfile(url.get('talent'), { push: false });
 })();
 </script>
 </body>

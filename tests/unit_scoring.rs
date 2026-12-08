@@ -1,4 +1,4 @@
-use app::discovery::entities::{Candidate, Talent, Weights, fuse};
+use app::discovery::entities::{Candidate, Preferences, Talent, Weights, fuse, fuse_preferring};
 
 fn talent(id: i64) -> Talent {
     Talent {
@@ -22,6 +22,14 @@ fn candidate(id: i64, text_score: f64, distance: f64) -> Candidate {
         talent: talent(id),
         text_score,
         distance,
+        photo_distance: None,
+    }
+}
+
+fn pictured(id: i64, distance: f64, photo_distance: Option<f64>) -> Candidate {
+    Candidate {
+        photo_distance,
+        ..candidate(id, 0.0, distance)
     }
 }
 
@@ -60,7 +68,10 @@ fn weights_shift_the_order() {
         Weights {
             text: 10.0,
             semantic: 1.0,
+            photo: 0.0,
+            preference: 0.0,
             completeness: 0.0,
+            traits: 0.0,
         },
         10,
     );
@@ -78,7 +89,10 @@ fn text_relevance_is_normalised_against_the_best_in_the_set() {
         Weights {
             text: 1.0,
             semantic: 0.0,
+            photo: 0.0,
+            preference: 0.0,
             completeness: 0.0,
+            traits: 0.0,
         },
         10,
     );
@@ -112,6 +126,7 @@ fn a_fuller_profile_outranks_a_sparse_one_at_equal_relevance() {
         talent: talent(1),
         text_score: 1.0,
         distance: 0.2,
+        photo_distance: None,
     };
     let full = Candidate {
         talent: Talent {
@@ -128,6 +143,7 @@ fn a_fuller_profile_outranks_a_sparse_one_at_equal_relevance() {
         },
         text_score: 1.0,
         distance: 0.2,
+        photo_distance: None,
     };
 
     let ranked = fuse(vec![sparse, full], Weights::default(), 10);
@@ -142,10 +158,135 @@ fn an_unranked_set_is_marked_and_scores_nothing() {
         talent: talent(1),
         text_score: 0.0,
         distance: 1.0,
+        photo_distance: None,
     }];
 
     let result = fuse(unranked, Weights::default(), 10);
 
     assert!(!result[0].ranked);
     assert_eq!(result[0].completeness_part, 0.0);
+}
+
+#[test]
+fn a_photo_that_looks_the_part_breaks_a_tie_on_text() {
+    let ranked = fuse(
+        vec![
+            pictured(1, 0.4, Some(0.80)),
+            pictured(2, 0.4, Some(0.70)),
+        ],
+        Weights::default(),
+        10,
+    );
+
+    assert_eq!(ranked[0].talent.id, 2, "the closer photo leads");
+    assert!(ranked[0].photo_part > ranked[1].photo_part);
+}
+
+#[test]
+fn photo_similarity_is_rescaled_across_the_set() {
+    let ranked = fuse(
+        vec![
+            pictured(1, 0.4, Some(0.70)),
+            pictured(2, 0.4, Some(0.75)),
+            pictured(3, 0.4, Some(0.80)),
+        ],
+        Weights {
+            text: 0.0,
+            semantic: 0.0,
+            photo: 1.0,
+            preference: 0.0,
+            completeness: 0.0,
+            traits: 0.0,
+        },
+        10,
+    );
+
+    assert_eq!(ranked[0].photo_part, 1.0, "the best photo gets the full weight");
+    assert_eq!(ranked[1].photo_part, 0.5);
+    assert_eq!(ranked[2].photo_part, 0.0, "the worst photo gets none");
+}
+
+#[test]
+fn a_missing_photo_scores_the_set_mean_not_zero() {
+    let ranked = fuse(
+        vec![
+            pictured(1, 0.4, Some(0.70)),
+            pictured(2, 0.4, Some(0.80)),
+            pictured(3, 0.4, None),
+        ],
+        Weights {
+            text: 0.0,
+            semantic: 0.0,
+            photo: 1.0,
+            preference: 0.0,
+            completeness: 0.0,
+            traits: 0.0,
+        },
+        10,
+    );
+
+    let photoless = ranked.iter().find(|t| t.talent.id == 3).unwrap();
+
+    assert_eq!(photoless.photo_part, 0.5, "mean of 1.0 and 0.0");
+}
+
+#[test]
+fn a_zero_photo_weight_ignores_photos() {
+    let ranked = fuse(
+        vec![
+            pictured(1, 0.3, Some(0.90)),
+            pictured(2, 0.4, Some(0.10)),
+        ],
+        Weights {
+            photo: 0.0,
+            ..Weights::default()
+        },
+        10,
+    );
+
+    assert_eq!(ranked[0].talent.id, 1, "text meaning alone decides");
+    assert!(ranked.iter().all(|t| t.photo_part == 0.0));
+}
+
+#[test]
+fn photos_alone_make_a_set_ranked() {
+    let ranked = fuse(vec![pictured(1, 1.0, Some(0.5))], Weights::default(), 10);
+
+    assert!(ranked[0].ranked);
+}
+
+#[test]
+fn a_preferred_trait_lifts_a_talent_without_excluding_others() {
+    let bald = Candidate {
+        talent: Talent {
+            hair_color: Some("none".into()),
+            ..talent(1)
+        },
+        ..candidate(1, 0.0, 0.30)
+    };
+    let haired = Candidate {
+        talent: Talent {
+            hair_color: Some("black".into()),
+            ..talent(2)
+        },
+        ..candidate(2, 0.0, 0.25)
+    };
+    let prefer = Preferences {
+        hair_color: Some("none".into()),
+        eye_color: None,
+    };
+
+    let ranked = fuse_preferring(vec![haired, bald], Weights::default(), &prefer, 10);
+
+    assert_eq!(ranked[0].talent.id, 1, "the bald talent outranks a slightly closer text match");
+    assert_eq!(ranked[0].preference_part, Weights::default().preference);
+    assert_eq!(ranked.len(), 2, "a preference never excludes");
+    assert_eq!(ranked[1].preference_part, 0.0);
+}
+
+#[test]
+fn plain_fuse_applies_no_preference() {
+    let ranked = fuse(vec![candidate(1, 1.0, 0.2)], Weights::default(), 10);
+
+    assert_eq!(ranked[0].preference_part, 0.0);
 }

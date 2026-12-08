@@ -43,6 +43,14 @@ pub struct Facets {
     pub country: Option<String>,
     pub hair_color: Option<String>,
     pub scope: Scope,
+    /// Only talents whose onboarding has been analyzed into traits. For comparing the trait
+    /// search side by side while only part of the roster is analyzed.
+    pub analyzed_only: bool,
+    /// Set by the search, never by the caster: when the request names a look, only the talents
+    /// who have it. `Some(empty)` means nobody does.
+    pub only: Option<Vec<i64>>,
+    /// Set by the search: talents who have a look the request rules out.
+    pub except: Vec<i64>,
 }
 
 impl Facets {

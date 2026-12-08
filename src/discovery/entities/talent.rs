@@ -21,6 +21,9 @@ pub struct Candidate {
     pub talent: Talent,
     pub text_score: f64,
     pub distance: f64,
+    /// Cosine distance between the query and the talent's photo, in the multimodal space.
+    /// `None` when the talent has no embedded photo or the search ran without photos.
+    pub photo_distance: Option<f64>,
 }
 
 impl Talent {
@@ -44,6 +47,13 @@ pub struct ScoredTalent {
     pub match_percent: i32,
     pub text_part: f64,
     pub semantic_part: f64,
+    pub photo_part: f64,
+    pub preference_part: f64,
     pub completeness_part: f64,
+    pub trait_part: f64,
+    /// The requested traits this talent holds, as "face nose: small (photos, 0.8)".
+    pub matched_traits: Vec<String>,
+    /// Traits the request avoids that this talent holds.
+    pub avoided_traits: Vec<String>,
     pub ranked: bool,
 }

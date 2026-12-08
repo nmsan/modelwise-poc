@@ -1,3 +1,5 @@
 mod fakes;
 
-pub use fakes::{FakeEmbedder, FakeQueryParser, FakeTalentRepository};
+pub use fakes::{
+    FakeEmbedder, FakePhotoEmbedder, FakePhotoReader, FakeQueryParser, FakeTalentRepository,
+};

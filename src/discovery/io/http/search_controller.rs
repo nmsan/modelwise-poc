@@ -4,23 +4,35 @@ use laravel::routing::Router;
 use serde::Serialize;
 
 use crate::discovery::entities::{
-    AgeBand, Facets, Intent, NameMatch, Scope, ScoredTalent, Weights,
+    AgeBand, Facets, Intent, NameMatch, ResolvedRequirement, Scope, ScoredTalent, TalentProfile,
+    Weights,
 };
-use crate::discovery::io::ai::{LanguageModelQueryParser, VoyageEmbedder};
-use crate::discovery::io::database::PostgresTalentRepository;
+use crate::discovery::io::ai::{
+    LanguageModelQueryParser, LanguageModelTraitExtractor, VoyageEmbedder, VoyagePhotoEmbedder,
+};
+use crate::discovery::io::database::{PostgresTalentRepository, PostgresTraitRepository};
 use crate::discovery::use_cases::contracts::TalentRepository;
 use crate::discovery::use_cases::{
-    FilterOptions, FindTalentByNameAction, GetFilterOptionsAction, SearchTalentsAction,
-    SearchTalentsCommand,
+    FilterOptions, FindTalentByNameAction, GetFilterOptionsAction, GetTalentProfileAction,
+    SearchTalentsAction, SearchTalentsCommand,
 };
 
-fn search_talents()
--> SearchTalentsAction<PostgresTalentRepository, VoyageEmbedder, LanguageModelQueryParser> {
+fn search_talents() -> SearchTalentsAction<
+    PostgresTalentRepository,
+    VoyageEmbedder,
+    VoyagePhotoEmbedder,
+    LanguageModelQueryParser,
+    PostgresTraitRepository,
+    LanguageModelTraitExtractor,
+> {
     SearchTalentsAction::new(
         PostgresTalentRepository,
         VoyageEmbedder,
+        VoyagePhotoEmbedder,
         LanguageModelQueryParser,
     )
+    .with_traits(PostgresTraitRepository)
+    .with_photo_reader(LanguageModelTraitExtractor)
 }
 
 fn find_by_name() -> FindTalentByNameAction<PostgresTalentRepository> {
@@ -30,7 +42,12 @@ fn find_by_name() -> FindTalentByNameAction<PostgresTalentRepository> {
 pub fn routes(route: &mut Router) {
     route.get("/", page);
     route.get("/search", search_handler);
+    // Reading a photo takes two model calls; allow well over the 30-second default.
+    route
+        .post("/search/photo", photo_search_handler)
+        .middleware(laravel::http::middleware::Timeout::after(2.minutes()));
     route.get("/facets", facets_handler);
+    route.get("/talents/{talent}", profile_handler);
 }
 
 #[laravel::query]
@@ -46,6 +63,11 @@ pub struct SearchInput {
 
     pub text_weight: Option<f64>,
     pub semantic_weight: Option<f64>,
+    pub photo_weight: Option<f64>,
+    /// `0` turns trait ranking off, for comparing with and without it.
+    pub trait_weight: Option<f64>,
+    /// `1` searches only talents whose onboarding has been analyzed into traits.
+    pub analyzed: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -68,6 +90,11 @@ pub struct Results {
     eligible: u64,
     count: usize,
     talents: Vec<ScoredTalent>,
+    requirements: Vec<ResolvedRequirement>,
+    /// Required looks no analyzed talent has.
+    unknown_looks: Vec<String>,
+    /// What a reference photo was read as.
+    pictured: Vec<String>,
     suggestions: Vec<Suggestion>,
     name_matches: Vec<NameMatch>,
     name_query: bool,
@@ -96,7 +123,45 @@ fn parse_ages(value: &Option<String>) -> Vec<AgeBand> {
 }
 
 async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Json<Results>> {
+    search(input, None).await
+}
+
+/// A reference photo, posted as a data URL. The page shrinks it first, so it stays well under
+/// the body limit.
+#[laravel::input]
+pub struct PhotoSearch {
+    pub photo: String,
+}
+
+/// Larger than any shrunk upload; a bigger body is a mistake, not a photo.
+const PHOTO_MAX_BYTES: usize = 1_800_000;
+
+async fn photo_search_handler(
+    Query(input): Query<SearchInput>,
+    Json(body): Json<PhotoSearch>,
+) -> laravel::Result<Json<Results>> {
+    let photo = body.photo.trim().to_string();
+
+    if !photo.starts_with("data:image/") || !photo.contains(";base64,") {
+        return Err(laravel::abort_with(
+            laravel::http::StatusCode::UNPROCESSABLE_ENTITY,
+            "The photo must be an image, sent as a base64 data URL.",
+        ));
+    }
+
+    if photo.len() > PHOTO_MAX_BYTES {
+        return Err(laravel::abort_with(
+            laravel::http::StatusCode::PAYLOAD_TOO_LARGE,
+            "The photo is too large. Send it at most 1600 pixels on the long side.",
+        ));
+    }
+
+    search(input, Some(photo)).await
+}
+
+async fn search(input: SearchInput, photo: Option<String>) -> laravel::Result<Json<Results>> {
     let phrase = input.q.trim().to_string();
+    let photo_given = photo.is_some();
 
     let facets = Facets {
         genders: parse_list(&input.gender),
@@ -107,11 +172,14 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
             Some("photos") => Scope::WithPhoto,
             _ => Scope::Everyone,
         },
+        analyzed_only: matches!(input.analyzed.as_deref(), Some("1" | "true" | "yes")),
+        ..Facets::default()
     };
 
     let found = find_by_name().execute(&phrase).await?;
 
-    if found.is_name_query {
+    // A phrase beside a photo describes the look; it is never a name to look up.
+    if found.is_name_query && photo.is_none() {
         let total = PostgresTalentRepository.count().await?;
         let filters_set = facets.active_count() > 0;
 
@@ -125,6 +193,9 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
             eligible: total,
             count: 0,
             talents: vec![],
+            requirements: vec![],
+            unknown_looks: vec![],
+            pictured: vec![],
             suggestions: vec![],
             filters_bypassed: filters_set,
             name_query: true,
@@ -140,9 +211,12 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
             weights: Weights {
                 text: input.text_weight.unwrap_or(Weights::default().text),
                 semantic: input.semantic_weight.unwrap_or(Weights::default().semantic),
+                photo: input.photo_weight.unwrap_or(Weights::default().photo),
+                traits: input.trait_weight.unwrap_or(Weights::default().traits),
                 ..Weights::default()
             },
             limit: 24,
+            photo,
         })
         .await?;
 
@@ -155,7 +229,11 @@ async fn search_handler(Query(input): Query<SearchInput>) -> laravel::Result<Jso
         eligible: outcome.eligible,
         count: outcome.talents.len(),
         talents: outcome.talents,
-        unknown_name: found.unknown_name,
+        requirements: outcome.requirements,
+        unknown_looks: outcome.unknown_looks,
+        pictured: outcome.pictured,
+        // Words typed beside a photo describe the look; they were never a name.
+        unknown_name: found.unknown_name && !photo_given,
         name_matches: found.matches,
         name_query: false,
         filters_bypassed: false,
@@ -310,6 +388,15 @@ async fn facets_handler() -> laravel::Result<Json<FilterOptions>> {
         .await?;
 
     Ok(Json(options))
+}
+
+async fn profile_handler(Params(id): Params<i64>) -> laravel::Result<Json<TalentProfile>> {
+    let profile = GetTalentProfileAction::new(PostgresTalentRepository)
+        .execute(id)
+        .await?
+        .or_abort(404)?;
+
+    Ok(Json(profile))
 }
 
 async fn page() -> Html<&'static str> {

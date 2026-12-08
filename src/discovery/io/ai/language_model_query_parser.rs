@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::config::Ai;
-use crate::discovery::entities::Intent;
+use crate::discovery::entities::{Intent, Vocabulary};
 use crate::discovery::use_cases::contracts::QueryParser;
 
 #[derive(Deserialize)]
@@ -33,19 +33,78 @@ struct OpenAiMessage {
     content: String,
 }
 
-const SYSTEM: &str = "You split a casting search phrase into hard constraints and soft ranking terms.
+const SYSTEM: &str = "You turn a casting search phrase into a search plan for a talent roster.
 
-HARD constraints are facts a talent reports about themselves. Only these fields:
+The roster is searched in several ways at once, and each needs its own input.
+
+1. HARD constraints exclude talents. Only facts a talent records about themselves:
 gender (\"female\" or \"male\"), height_min/height_max (centimetres), age_min/age_max (years),
-country (full name), hair_color, eye_color, ethnicity, tattoos (true or false).
+country (full English name), hair_color, eye_color, ethnicity, tattoos (true or false).
 
-hair_color, eye_color and ethnicity are recorded fields, so a stated colour such as
-\"blond hair\" or \"blue eyes\" is HARD. Use one plain word: blond, brown, black, red,
-grey, blue, green, brown, hazel. A figurative or comparative use (\"sun-bleached\",
-\"darker than\") stays SOFT.
+2. \"keywords\": words to match literally in profiles and skill tags. A profile reads like
+\"Male, 36 years old, 181cm tall, black hair, dark brown eyes, based in Paris, France, top size M,
+no tattoos, no piercings\". Tags are work types and skills such as Catwalk, Commercial, Acting,
+Fitness, Swim, Dancing. Include only words such a profile or tag would actually contain. Never
+filler (\"someone\", \"guy\", \"with\", \"look\"), never a word already covered by a hard constraint,
+never a word the caster negates. Use [] when no word qualifies.
 
-Everything else -- vibe, look, build, styling, suitability, campaign type -- is SOFT. Put it in \"terms\" as a short phrase. Soft criteria must never become hard
-constraints: they rank results, they do not exclude anyone.
+3. \"meaning\": the soft half of the request as a short affirmative description of the talent,
+for a semantic embedding. Say what the person IS, never what they are not: embeddings ignore
+\"no\", \"not\" and \"without\", so a negation must be rewritten as the positive trait it implies
+(\"no makeup\" is \"natural, bare-faced\"; \"not skinny\" is \"solid, muscular build\").
+
+4. \"photo\": one line describing what a matching portrait photo shows, such as \"close-up
+portrait of a freckled red-haired woman, natural light\". Visual only: no skills, places or ages.
+
+5. \"traits\": the whole request restated as trait requirements, in the same terms talents are
+described in. Read the sentence for what it MEANS, as a person would, never word by word:
+\"a man with a small nose and not having hair\" asks for gender male, a small nose, and a shaved
+or bald head. It does not mention hair as something wanted. Each requirement is
+{\"facet\": \"...\", \"value\": \"...\", \"strength\": \"must\" | \"prefer\" | \"avoid\"}:
+- \"must\" for every look, feature, skill or fact the caster names plainly (\"a man\", \"long
+  hair\", \"black eyes\", \"small nose\", \"fair skin\", \"surfs\"). Talents without it are left
+  out of the results, so a named feature is always must.
+- \"prefer\" only for vague or softened wishes (\"edgy\", \"sporty vibe\", \"natural look\",
+  \"ideally tall\", \"maybe freckles\").
+- \"avoid\" for what they rule out (\"no tattoos\", \"no visible piercings\"). Talents with it are
+  left out.
+When one wish can be stored in several ways, give each way with the same \"group\" word and a
+talent needs only one of them: a bald head is {\"facet\":\"hair.length\",\"value\":\"shaved\",
+\"strength\":\"must\",\"group\":\"bald\"} and {\"facet\":\"hair.style\",\"value\":\"bald\",
+\"strength\":\"must\",\"group\":\"bald\"}, plus hair.color none in that same group; never set
+hair_color for a bald or shaved head, since a shaved talent often records the colour their hair
+grows in. Likewise \"white skin\" is ethnicity white and look.type
+white in one group, and \"black eyes\" is eye.color dark brown and eye.color black in one group.
+Never give one wish as two requirements without a group, and never group different wishes.
+A negation that describes a look becomes the positive trait it implies, not an avoid: \"not
+having hair\" is hair.length shaved and hair.style bald, \"no makeup\" is makeup natural. Use
+avoid only for things a talent can have or not have, and avoid the value that means HAVING it:
+\"no tattoos\" is tattoos yes with strength avoid, \"clean-shaven\" is facial.hair none with
+strength prefer. Never avoid a value that already means absence (\"none\", \"no\").
+When you set hair_color or eye_color, add the same colour as a hair.color or eye.color trait.
+Use the facets and values listed under TRAIT REGISTRY below whenever one fits, spelled exactly
+as listed; pick the closest listed value rather than inventing a near-synonym. When nothing
+listed fits, write a new facet as lowercase dotted words (\"face.nose\", \"hair.texture\",
+\"skill\", \"experience\") and a short plain value (\"small\", \"curly\", \"horse riding\").
+Split combined ideas: \"long curly red hair\" is three requirements. Add a requirement for
+each age, gender, height or location constraint too, using the listed facets.
+
+\"terms\": the soft half in a few words, as the caster would read it back.
+
+RECORDED VALUES. The values the roster actually stores are listed after these rules. Map what
+the caster MEANS onto those exact values, whatever words they use: synonyms, slang, negations
+and descriptions all count (\"ginger\" means red; \"salt and pepper\" means gray). Never use a
+value that is not listed.
+- A value the caster states plainly as a requirement (\"blond hair\", \"blue eyes\") is HARD.
+- A value you infer from a description rather than a plain statement goes in \"prefer\"
+  instead. Records are not filled in consistently, so an inferred value ranks talents up but must
+  not exclude anyone.
+
+\"look\": \"high\" when the request is mainly about appearance (hair, face, build, styling, vibe),
+\"low\" when it is mainly facts or skills (nationality, age, experience), otherwise \"normal\".
+
+Everything soft -- vibe, look, build, styling, suitability, campaign type -- ranks and never
+excludes: it goes in keywords, meaning and photo, never in a hard constraint.
 
 Convert units: 5'10\" is 178, 6 foot is 183.
 Heights: \"175cm+\" or \"at least 175\" sets only height_min. A stated range like
@@ -60,23 +119,48 @@ otherwise children rank into adult searches.
 List any word you could not place in \"unmapped\".
 
 Reply with only this JSON object, no prose:
-{\"terms\":\"\",\"gender\":null,\"height_min\":null,\"height_max\":null,\"age_min\":null,\"age_max\":null,\"country\":null,\"hair_color\":null,\"eye_color\":null,\"ethnicity\":null,\"tattoos\":null,\"unmapped\":[]}";
+{\"terms\":\"\",\"keywords\":[],\"meaning\":\"\",\"photo\":\"\",\"look\":\"normal\",\"prefer\":{\"hair_color\":null,\"eye_color\":null},\"gender\":null,\"height_min\":null,\"height_max\":null,\"age_min\":null,\"age_max\":null,\"country\":null,\"hair_color\":null,\"eye_color\":null,\"ethnicity\":null,\"tattoos\":null,\"traits\":[],\"unmapped\":[]}";
+
+/// The rules, then the values the roster stores, so the model maps meaning onto real values.
+fn system_prompt(vocabulary: &Vocabulary) -> String {
+    let list = |values: &[String]| {
+        if values.is_empty() {
+            "(unknown)".to_string()
+        } else {
+            values.join(", ")
+        }
+    };
+
+    let traits = if vocabulary.traits.is_empty() {
+        "(empty: no talent has been analyzed yet)".to_string()
+    } else {
+        vocabulary.traits.describe()
+    };
+
+    format!(
+        "{SYSTEM}\n\nRecorded values, most common first:\nhair_color: {}\neye_color: {}\nethnicity: {}\n\nTRAIT REGISTRY, facet (kind): values most common first:\n{traits}",
+        list(&vocabulary.hair_colors),
+        list(&vocabulary.eye_colors),
+        list(&vocabulary.ethnicities),
+    )
+}
 
 #[derive(Clone, Copy)]
 pub struct LanguageModelQueryParser;
 
 impl QueryParser for LanguageModelQueryParser {
-    async fn parse(&self, phrase: &str) -> Intent {
-        parse(phrase).await
+    async fn parse(&self, phrase: &str, vocabulary: &Vocabulary) -> Intent {
+        parse(phrase, vocabulary).await
     }
 }
 
-async fn parse(phrase: &str) -> Intent {
-    match try_parse(phrase).await {
+async fn parse(phrase: &str, vocabulary: &Vocabulary) -> Intent {
+    match try_parse(phrase, &system_prompt(vocabulary)).await {
         Ok(mut intent) => {
             if intent.terms.trim().is_empty() {
                 intent.terms = phrase.to_string();
             }
+            intent.normalize_traits();
             intent.parsed = true;
             intent
         }
@@ -88,7 +172,7 @@ async fn parse(phrase: &str) -> Intent {
     }
 }
 
-async fn try_parse(phrase: &str) -> laravel::Result<Intent> {
+async fn try_parse(phrase: &str, system: &str) -> laravel::Result<Intent> {
     let (provider, anthropic_key, anthropic_model, openai_key, openai_model) = {
         let config = laravel::config();
         let ai = config.section::<Ai>();
@@ -107,12 +191,12 @@ async fn try_parse(phrase: &str) -> laravel::Result<Intent> {
             let key =
                 anthropic_key.ok_or_else(|| laravel::Error::msg("ANTHROPIC_API_KEY is not set"))?;
 
-            anthropic(phrase, &key, &anthropic_model).await?
+            anthropic(phrase, system, &key, &anthropic_model).await?
         }
         "openai" => {
             let key = openai_key.ok_or_else(|| laravel::Error::msg("OPENAI_API_KEY is not set"))?;
 
-            openai(phrase, &key, &openai_model).await?
+            openai(phrase, system, &key, &openai_model).await?
         }
         other => {
             return Err(laravel::Error::msg(format!(
@@ -130,15 +214,15 @@ async fn try_parse(phrase: &str) -> laravel::Result<Intent> {
     Ok(serde_json::from_str(json)?)
 }
 
-async fn anthropic(phrase: &str, key: &str, model: &str) -> laravel::Result<String> {
+async fn anthropic(phrase: &str, system: &str, key: &str, model: &str) -> laravel::Result<String> {
     let response: AnthropicResponse = client::post("https://api.anthropic.com/v1/messages")
         .header("x-api-key", key)
         .header("anthropic-version", "2023-06-01")
         .json(json!({
             "model": model,
-            "max_tokens": 400,
+            "max_tokens": 1500,
             "temperature": 0,
-            "system": SYSTEM,
+            "system": system,
             "messages": [{ "role": "user", "content": phrase }],
         }))
         .ensure_successful()
@@ -152,7 +236,7 @@ async fn anthropic(phrase: &str, key: &str, model: &str) -> laravel::Result<Stri
         .unwrap_or_default())
 }
 
-async fn openai(phrase: &str, key: &str, model: &str) -> laravel::Result<String> {
+async fn openai(phrase: &str, system: &str, key: &str, model: &str) -> laravel::Result<String> {
     let response: OpenAiResponse = client::post("https://api.openai.com/v1/chat/completions")
         .token(key)
         .json(json!({
@@ -160,7 +244,7 @@ async fn openai(phrase: &str, key: &str, model: &str) -> laravel::Result<String>
             "temperature": 0,
             "response_format": { "type": "json_object" },
             "messages": [
-                { "role": "system", "content": SYSTEM },
+                { "role": "system", "content": system },
                 { "role": "user", "content": phrase },
             ],
         }))

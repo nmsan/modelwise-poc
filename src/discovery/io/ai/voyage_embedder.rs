@@ -45,6 +45,15 @@ impl Embedder for VoyageEmbedder {
     }
 }
 
+/// Embed texts that will be stored and searched against, such as trait registry entries.
+pub async fn embed_documents(texts: Vec<String>) -> laravel::Result<Vec<Vec<f32>>> {
+    if texts.is_empty() {
+        return Ok(vec![]);
+    }
+
+    VoyageEmbedder.call(texts, "document").await
+}
+
 pub async fn embed_for_indexing(texts: Vec<String>) -> laravel::Result<Vec<Vector>> {
     let vectors = VoyageEmbedder.call(texts, "document").await?;
 
