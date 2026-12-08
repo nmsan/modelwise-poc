@@ -160,7 +160,8 @@ impl PostgresTalentRepository {
         }
 
         if let Some(country) = facets.country.as_deref().or(intent.country.as_deref()) {
-            query = query.filter(col("country").eq(country));
+            // `like` without wildcards: the exact name, in any case ("netherlands", "Netherlands").
+            query = query.filter(col("country").like(country));
         }
 
         if let Some(hair) = facets

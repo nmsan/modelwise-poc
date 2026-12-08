@@ -253,6 +253,42 @@ on six queries, not a golden set.
 proportions on a 1–5 scale; 1 and 5 store at 0.9 confidence, 2 and 4 at 0.6. On the 250-talent
 roster: 59 small, 127 medium, 12 large; widths 21 narrow, 174 average, 2 wide.
 
+**What talents wear.** A third photo call records outfits photo by photo under `wearing.top`,
+`wearing.bottom`, `wearing.outfit`, `wearing.footwear` and `wearing.accessory`, with colours
+("navy shorts", "white suit") and the photos as evidence. A talent can hold several values per
+facet. "A man wearing shorts" requires `wearing.bottom: shorts`, which any kind of shorts meets.
+`clothing.top` is the clothing size from onboarding, not a garment. Outfits in a reference photo
+are never asked for. `traits:analyze` without `--fresh` also re-reads talents analyzed with an
+older `ANALYSIS_VERSION` (now `traits-v4`).
+
+**Checking a match.** Each matched trait carries its evidence ("photo 5 shows …"), and the
+profile's "Seen in these photos" section shows those photos large, numbered as the AI saw them
+(`GET /talents/{id}/photos`). Analyzers reuse registry values for spelling only; the outfit
+reading sees no registry at all, since listed coloured garments anchored it ("gray tie" for a red
+one). A searched garment keeps only the colours the caster typed, and several required values of
+one facet are alternatives.
+
+**Unknown is not no.** A required look leaves out only talents whose record says otherwise: a
+different value in a one-value facet (hair length, body size, country, ethnicity/looks), or read
+photos that don't show a garment or tattoo. A talent with nothing on record is shown with
+"? confirm …" (`unconfirmed_traits`): a driver's licence, language or work permit nobody has
+recorded never empties a search. A ruled-out look hides whoever has it unless another source says
+they don't; those stay with "⚠ check …" (`conflicting_traits`). Ethnicity filters on the
+ethnicity field and the looks tags together, since few talents fill the field. Brief rules: looks
+and origins are never locations, regions (EU, Schengen, Benelux…) expand to countries,
+personality never filters, playing age widens the real age by 5 years, and the parser's lists and
+numbers are accepted as values.
+
+**Paste a whole brief.** The Brief tab takes a casting email as it arrives. One model call
+(`SplitBriefAction`, `LanguageModelBriefReader`) splits it into roles. Each role becomes one search
+written as a caster would type it, and wishes the brief states for everyone ("all talents in the
+Benelux, Dutch-speaking") are repeated in every role. Dates, fees, buyout and "no competing
+campaigns" are listed under the role as not checked by the search. `POST /search/brief` then runs
+every role's search at once (about 10-20 seconds for three roles). The sidebar's gender, age,
+country and hair filters are not applied, because each role states its own. Each role can be
+opened as its own search, or searched with a mood photo: the Photo tab opens with the role's wishes
+already in "Add details". The brief is never put in the page URL.
+
 **Search by photo.** The Photo tab takes a reference photo (shrunk to 1024px in the browser) and
 posts it to `POST /search/photo` with the usual filters in the query string. The photo is read
 with the same prompts as talents' own photos, and its traits at 0.5 confidence or more become

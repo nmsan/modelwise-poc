@@ -55,5 +55,9 @@ pub struct ScoredTalent {
     pub matched_traits: Vec<String>,
     /// Traits the request avoids that this talent holds.
     pub avoided_traits: Vec<String>,
+    /// Required looks with nothing on record for this talent: confirm before booking.
+    pub unconfirmed_traits: Vec<String>,
+    /// Where what the talent stated and what their photos show disagree.
+    pub conflicting_traits: Vec<String>,
     pub ranked: bool,
 }

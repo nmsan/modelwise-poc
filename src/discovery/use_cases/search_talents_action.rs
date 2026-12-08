@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use laravel::task;
 
 use crate::discovery::entities::{
-    FILTER_CONFIDENCE, Facets, Intent, Section, Trait, ResolvedRequirement, ScoredTalent, Strength, TraitFilter,
+    Absence, FILTER_CONFIDENCE, Facets, Intent, Section, Trait, ResolvedRequirement, ScoredTalent, Strength, TraitFilter,
     TraitScore, Vocabulary, Weights, fuse, fuse_with_traits, score_traits, value_key,
 };
 
@@ -168,6 +168,7 @@ where
 
         let mut intent = match parsed {
             Some(mut intent) => {
+                intent.as_asked(phrase);
                 intent.prefer_pictured(&pictured);
                 intent
             }
@@ -200,6 +201,7 @@ where
         // it still filters on the recorded column.
         if command.weights.traits > 0.0 {
             intent.release_grouped_colours();
+            intent.release_sparse_columns();
             intent.colours_as_traits();
         }
 
@@ -228,7 +230,7 @@ where
 
         let filter = TraitFilter::from(&requirements, |facet| intent.column_decides(facet));
         let unknown_looks = filter.unknown();
-        let facets = self.narrowed(&command.facets, &filter, !unknown_looks.is_empty()).await?;
+        let (facets, flags) = self.narrowed(&command.facets, &filter).await?;
 
         let total = self.talents.count().await?;
 
@@ -315,7 +317,8 @@ where
             )
             .await?;
 
-        let scores = self.trait_scores(&requirements, &candidates).await;
+        let mut scores = self.trait_scores(&requirements, &candidates).await;
+        flags.mark(&candidates, &mut scores);
 
         Ok(SearchOutcome {
             talents: fuse_with_traits(
@@ -368,45 +371,77 @@ where
         Ok((traits, vector))
     }
 
-    /// The caster's facets, narrowed to the talents who have every named look and none of the
-    /// ruled-out ones. A filter that can't be read fails the search: showing talents who
+    /// The caster's facets, narrowed by the request's named looks, and who to flag.
+    ///
+    /// Only a record rules a talent out: a different value in a one-value facet, or photos that
+    /// were read without showing it. Nothing on record keeps them in, flagged to confirm. A
+    /// ruled-out look leaves out whoever has it, unless another source says they do not; those
+    /// stay, flagged. A filter that can't be read fails the search: showing talents who
     /// contradict the request would be worse than an error.
-    async fn narrowed(
-        &self,
-        facets: &Facets,
-        filter: &TraitFilter,
-        nobody: bool,
-    ) -> laravel::Result<Facets> {
+    async fn narrowed(&self, facets: &Facets, filter: &TraitFilter) -> laravel::Result<(Facets, Flags)> {
         let mut facets = facets.clone();
-
-        if nobody {
-            facets.only = Some(vec![]);
-            return Ok(facets);
-        }
-
-        let mut only: Option<HashSet<i64>> = None;
+        let mut except: HashSet<i64> = HashSet::new();
+        let mut flags = Flags::default();
+        let mut photo_read: Option<HashSet<i64>> = None;
 
         for look in &filter.required {
-            let holders: HashSet<i64> = self
+            let held: HashSet<i64> = self
                 .traits
                 .holding_any(&look.trait_ids, FILTER_CONFIDENCE)
                 .await?
                 .into_iter()
                 .collect();
 
-            only = Some(match only {
-                None => holders,
-                Some(so_far) => so_far.intersection(&holders).copied().collect(),
-            });
+            let ruled_out: Vec<i64> = match look.absence() {
+                Absence::Unknown => vec![],
+                Absence::OtherValueRulesOut => self
+                    .traits
+                    .holding_facets(&look.facets, &look.trait_ids, FILTER_CONFIDENCE)
+                    .await?
+                    .into_iter()
+                    .filter(|talent| !held.contains(talent))
+                    .collect(),
+                Absence::UnseenRulesOut => {
+                    if photo_read.is_none() {
+                        photo_read = Some(self.traits.photo_read().await?.into_iter().collect());
+                    }
+                    photo_read
+                        .iter()
+                        .flatten()
+                        .filter(|talent| !held.contains(talent))
+                        .copied()
+                        .collect()
+                }
+            };
+
+            except.extend(ruled_out);
+            flags.required.push((look.label.clone(), held));
         }
 
-        facets.only = only.map(|ids| ids.into_iter().collect());
-        facets.except = self
-            .traits
-            .holding_any(&filter.ruled_out, FILTER_CONFIDENCE)
-            .await?;
+        for look in &filter.ruled_out {
+            let held: HashSet<i64> = self
+                .traits
+                .holding_any(&look.trait_ids, FILTER_CONFIDENCE)
+                .await?
+                .into_iter()
+                .collect();
+            // Holding another value in the same facet ("tattoos: no", stated) beside the ruled-out
+            // one ("tattoos: yes", seen) is a disagreement for the caster, not a reason to hide.
+            let disagree: HashSet<i64> = self
+                .traits
+                .holding_facets(&look.facets, &look.trait_ids, FILTER_CONFIDENCE)
+                .await?
+                .into_iter()
+                .filter(|talent| held.contains(talent))
+                .collect();
 
-        Ok(facets)
+            except.extend(held.difference(&disagree).copied());
+            flags.disagreements.push((look.label.clone(), disagree));
+        }
+
+        facets.except.extend(except);
+
+        Ok((facets, flags))
     }
 
     /// The request's traits matched to the registry. Fails soft to none: traits add to the
@@ -493,6 +528,43 @@ where
                 tracing::warn!(%error, "photo query embedding failed; ranking on text only");
                 None
             }
+        }
+    }
+}
+
+/// Who to flag among the talents shown, per named look.
+#[derive(Default)]
+struct Flags {
+    /// Each required look and who holds it; anyone shown without it is to confirm.
+    required: Vec<(String, HashSet<i64>)>,
+    /// Each ruled-out look and who has it by one source but not by another.
+    disagreements: Vec<(String, HashSet<i64>)>,
+}
+
+impl Flags {
+    fn mark(&self, candidates: &[crate::discovery::entities::Candidate], scores: &mut HashMap<i64, TraitScore>) {
+        for candidate in candidates {
+            let id = candidate.talent.id;
+            let unconfirmed: Vec<String> = self
+                .required
+                .iter()
+                .filter(|(_, held)| !held.contains(&id))
+                .map(|(label, _)| label.clone())
+                .collect();
+            let conflicts: Vec<String> = self
+                .disagreements
+                .iter()
+                .filter(|(_, disagree)| disagree.contains(&id))
+                .map(|(label, _)| label.clone())
+                .collect();
+
+            if unconfirmed.is_empty() && conflicts.is_empty() {
+                continue;
+            }
+
+            let score = scores.entry(id).or_default();
+            score.unconfirmed = unconfirmed;
+            score.conflicts = conflicts;
         }
     }
 }

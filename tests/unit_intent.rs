@@ -113,3 +113,31 @@ fn appearance_requests_lean_on_photos() {
     assert!(Look::High.photo_factor() > Look::Normal.photo_factor());
     assert!(Look::Low.photo_factor() < Look::Normal.photo_factor());
 }
+
+#[test]
+fn the_height_column_decides_height_traits() {
+    let intent = Intent { height_min: Some(185.0), ..Intent::default() };
+
+    assert!(intent.column_decides("height.min"));
+    assert!(intent.column_decides("height"));
+    assert!(!Intent::default().column_decides("height.min"));
+}
+
+#[test]
+fn a_tattoo_column_set_against_its_own_trait_follows_the_trait() {
+    use app::discovery::entities::{Strength, TraitRequirement};
+
+    let mut intent = Intent {
+        tattoos: Some(true),
+        traits: vec![TraitRequirement {
+            facet: "tattoos".into(),
+            value: "yes".into(),
+            strength: Strength::Avoid,
+            group: None,
+        }],
+        ..parsed()
+    };
+    intent.normalize_traits();
+
+    assert_eq!(intent.tattoos, Some(false));
+}

@@ -81,10 +81,57 @@ having hair\" is hair.length shaved and hair.style bald, \"no makeup\" is makeup
 avoid only for things a talent can have or not have, and avoid the value that means HAVING it:
 \"no tattoos\" is tattoos yes with strength avoid, \"clean-shaven\" is facial.hair none with
 strength prefer. Never avoid a value that already means absence (\"none\", \"no\").
+What a talent wears in their photos is stored under wearing.top, wearing.bottom, wearing.outfit,
+wearing.footwear and wearing.accessory, with plain garment words (\"shorts\", \"suit\", \"white
+shirt\", \"sunglasses\"). When the caster asks what the talent wears (\"a man wearing shorts\",
+\"in a suit\", \"with sunglasses\"), it is a named feature: a must requirement in those facets,
+using the garment word alone unless they name a colour (\"shorts\" also finds \"denim shorts\").
+Never use clothing.top for a garment: that facet is the clothing SIZE (s, m, l).
+REAL CASTING BRIEFS. Read them as a casting director would:
+- WHERE a talent is BASED is location: \"EU-based\", \"based in the Schengen area\", \"European
+  based incl. UK\" is location.region with value eu, schengen, eu or uk, europe, benelux, dach,
+  nordics or southern europe (one requirement, strength must); a single country is
+  location.country. A LOOK is never a location: \"Southern European woman\", \"Mediterranean
+  look\", \"Asian\", \"Middle Eastern / MENA\", \"Chinese or Korean descent\", \"light skin,
+  European look\" go in ethnicity and looks.type, both in one group, with the stated values
+  (white, mediterranean, asian, middle eastern, black, hispanic, mixed, indian, caribbean). Never
+  set location from a look. Nationalities and origins (\"Spanish, Italian or Portuguese\",
+  \"Chinese or Korean descent\") describe a look too: location only when the brief says based,
+  living, located, local or resident. \"Ethnically diverse\" is about the whole cast: no
+  requirement.
+- Personality, charisma, humour, presence, warmth, \"down to earth\": vibe or personality with
+  strength prefer, never must; they are impressions, not facts on record.
+- Hair colour lists are one group: \"brunette, dark or copper\" is hair.color brown, dark brown,
+  black, auburn, red, copper in one group; \"no blonde\" is hair.color blonde with strength avoid.
+  \"Dark hair\" is brown, dark brown and black in one group.
+- PLAYING AGE is not real age. \"Playing age 30 to 40\" sets age_min 25 and age_max 45 (5 years
+  either side); \"at least 16, looks 14\" sets age_min 16 only. A stated real age (\"35-40\",
+  \"at least 35\") sets age_min and age_max exactly.
+- \"Not a model type\", \"real people\", \"everyday\", \"relatable\": look.style natural, prefer.
+- BMI 25 or more, \"fuller figure\", \"overweight\": body.size curvy and plus size in one group,
+  must.
+- Facts a talent may not have recorded yet still go in, so they are confirmed with the talent:
+  a driving licence is license.driving yes; a passport or work permit is work.permit with eu,
+  uk or schengen (one group when several are accepted); each language needed is language with
+  the language name (\"speaks Dutch and English\" is two requirements, both must); stunts or
+  fighting is skill stunts.
+Size words about a PERSON are about height first, decided by the recorded height: \"small\",
+\"petite\" or \"short\" sets height_max 165 for a woman and 175 for a man (170 when the gender
+is unknown), plus body.size very slim and slim in one group with strength prefer; \"tall\" sets
+height_min 175 for a woman and 185 for a man (180 unknown). Never read them as an age, and never
+use body.height.look for them: the recorded height is exact, a look from photos is not.
+\"Girl\", \"boy\", \"guy\", \"lady\" and \"woman\" state the gender only, never an age:
+\"a small girl\" is a petite woman. Set an age only for words that state one (\"young\",
+\"in her twenties\", \"teenager\", \"child\", \"kid\").
+Body size is body.size: very slim, slim, average, curvy, plus size. \"Chubby\", \"fuller\",
+\"curvy\", \"big\" or \"plus size\" is one wish: body.size curvy and body.size plus size in one
+group, strength must. \"Skinny\" or \"thin\" is body.size very slim and slim in one group.
+Muscle tone is build: athletic, muscular.
 When you set hair_color or eye_color, add the same colour as a hair.color or eye.color trait.
 Use the facets and values listed under TRAIT REGISTRY below whenever one fits, spelled exactly
-as listed; pick the closest listed value rather than inventing a near-synonym. When nothing
-listed fits, write a new facet as lowercase dotted words (\"face.nose\", \"hair.texture\",
+as listed, but only a value that MEANS what the caster asked: never swap the wish for a
+different listed value because the right one is missing (\"chubby\" is never \"average\" or
+\"athletic\"). When nothing listed fits, write a new facet as lowercase dotted words (\"face.nose\", \"hair.texture\",
 \"skill\", \"experience\") and a short plain value (\"small\", \"curly\", \"horse riding\").
 Split combined ideas: \"long curly red hair\" is three requirements. Add a requirement for
 each age, gender, height or location constraint too, using the listed facets.
@@ -95,6 +142,11 @@ RECORDED VALUES. The values the roster actually stores are listed after these ru
 the caster MEANS onto those exact values, whatever words they use: synonyms, slang, negations
 and descriptions all count (\"ginger\" means red; \"salt and pepper\" means gray). Never use a
 value that is not listed.
+- A colour or feature the caster names plainly that no listed value means (\"red eyes\",
+  \"purple hair\", \"silver eyes\") stays exactly as asked: leave hair_color or eye_color null and
+  add the trait as the caster said it, strength must (eye.color red). Never replace it with
+  nearby listed colours, and never soften it to prefer: the caster asked for that, and showing
+  other colours instead hides that nobody has it.
 - A value the caster states plainly as a requirement (\"blond hair\", \"blue eyes\") is HARD.
 - A value you infer from a description rather than a plain statement goes in \"prefer\"
   instead. Records are not filled in consistently, so an inferred value ranks talents up but must

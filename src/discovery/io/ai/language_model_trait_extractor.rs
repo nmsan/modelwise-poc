@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use crate::config::Ai;
 use crate::discovery::entities::{
-    LabelledPhoto, NoseReading, OnboardingSections, Trait, TraitVocabulary,
+    BodyReading, LabelledPhoto, NoseReading, OnboardingSections, Trait, TraitVocabulary,
 };
 use crate::discovery::use_cases::contracts::{PhotoReader, TraitExtractor};
 
@@ -30,9 +30,14 @@ trait statements. A trait is
 One idea per trait: \"long curly red hair\" is hair.length long, hair.texture curly and
 hair.color red. Never put two values in one trait.
 
-REUSE THE REGISTRY. The facets and values already in use are listed below. When one means the
-same as what you would write, use it exactly as spelled there. Write a new facet or value only
-when nothing listed fits; never a near-synonym of a listed one.
+REUSE THE REGISTRY FOR SPELLING ONLY. The facets and values already in use are listed below.
+When a listed value means EXACTLY what you see or read, write it as spelled there (you would
+write \"blond\", \"blonde\" is listed: write \"blonde\"). Never pick a listed value that differs
+in any way, such as another colour, garment, number, size or a broader or narrower word: a purple
+t-shirt is \"purple t-shirt\" even when only \"blue t-shirt\" is listed, shoe size 31 is \"31\",
+\"light blue\" eyes are \"light blue\". Being exact matters more than reusing: a wrong value
+sends the talent to the wrong searches. Write a new value whenever nothing listed is exactly
+right, and a new facet only when no listed facet fits.
 
 Reply with only a JSON object: {\"traits\": [...]}.";
 
@@ -90,20 +95,22 @@ Describe what is VISIBLE, as appearance traits for casting:
   face.jawline (soft, defined, square), face.cheekbones (high, soft), face.smile (gap teeth,
   dimples, wide), face.features (freckles, beauty mark, strong features, delicate features)
 - skin.features: freckles, vitiligo, scars, beauty marks, only when clearly visible
-- build (petite, slim, athletic, muscular, curvy, plus size, broad), body.height.look (tall,
-  average, short) only from full-body shots
+- build: muscle tone only (athletic, muscular, toned), and only when clearly so; body size
+  (slim, curvy, plus size) is judged separately. body.height.look (tall, average, short) only
+  from full-body shots
 - tattoos (yes or no, from what the photos show), and when yes: tattoo.placement (arm,
   sleeve, hand, neck, face, back, leg, ...), tattoo.size (small, medium, large),
   tattoo.visibility (always visible, covered by clothing). The same for piercings and
   piercing.placement. Never write \"none visible\" as a placement: write tattoos no.
-- glasses, eye.color (only from a clear close-up, confidence at most 0.6)
+- glasses (glasses or none: clear prescription glasses only), eye.color (only from a clear
+  close-up, confidence at most 0.6)
 - look.style (editorial, commercial, edgy, classic, sporty, natural, glamour, alternative,
   streetwear, business), vibe (friendly, serious, intense, playful, warm, cool)
 - skill from activity photos: what they are doing (surfing, horse riding, boxing, yoga)
 Whenever the face or body is visible, ALWAYS include hair.color, hair.length, hair.texture,
-facial.hair, face.lips, face.eyebrows, build and look.style, even when they look
+facial.hair, face.lips, face.eyebrows and look.style, even when they look
 ordinary: \"medium\" is a value too, and a search can only find what was written down.
-Leave out nose size and nose width: they are judged separately.
+Leave out nose size, nose width, body size and what they wear: they are judged separately.
 Confidence: about 0.9 when every photo shows it, about 0.6 when most do, 0.4 or lower when only
 one styled shot shows it. Evidence names the photo labels.
 
@@ -129,6 +136,43 @@ well enough to judge, set size to null.
 Reply with only a JSON object:
 {\"width\": \"narrow\"|\"average\"|\"wide\", \"length\": \"short\"|\"average\"|\"long\",
  \"projection\": \"low\"|\"average\"|\"high\", \"size\": 1-5 or null}";
+
+/// What the talent wears gets its own call too, photo by photo: a talent may wear shorts in one
+/// shot and a suit in another, and each is a fact a caster can ask for.
+const OUTFIT: &str = "INPUT: photos of ONE talent, numbered. Record what they WEAR in them, so
+a caster asking for \"a man wearing shorts\" or \"someone in a suit\" can find them.
+Facets:
+- wearing.top: t-shirt, shirt, blouse, polo, sweater, hoodie, tank top, crop top, jacket,
+  blazer, coat, ...
+- wearing.bottom: jeans, trousers, shorts, skirt, leggings, joggers, ...
+- wearing.outfit, for a whole look: suit, dress, swimwear, sportswear, uniform, workwear,
+  costume, evening wear, overalls, ...
+- wearing.footwear, only when the feet show: sneakers, boots, heels, sandals, dress shoes,
+  barefoot, ...
+- wearing.accessory: sunglasses, hat, cap, beanie, scarf, tie, necklace, earrings, watch, bag,
+  headphones, gloves, ...
+Value: the plain garment word, with its colour when clear (\"white shirt\", \"blue jeans\",
+\"black suit\"); never a brand. One item per trait. When the same item shows in several
+photos, write it once and name every photo in evidence (\"photos 2 and 5\").
+Only what is clearly visible: confidence 0.9 when the item is clearly seen, 0.6 when partly.
+Clear prescription glasses are not recorded here. Never describe the body, how revealing an
+outfit is, or attractiveness, and never name a garment by religion or culture: leave out any
+garment worn mainly for religious reasons. Every trait has kind \"appearance\".";
+
+/// Body size gets its own call too. Among thirty traits the model never wrote "curvy" or
+/// "plus size"; asked alone on a scale it agreed with talents' stated clothing sizes.
+const BODY: &str = "You judge one fact for a casting database: the talent's BODY SIZE, from
+photos where the body shows. Rate it from 1 to 5: 1 very slim, 2 slim, 3 average, 4 curvy or
+fuller figure, 5 plus size. Be decisive and neutral: body size is a casting fact like clothing
+size, not a judgement of looks. Curvy and plus-size talents are booked specifically for it, and a
+caster needs it written down honestly. Judge the overall frame and proportions, not muscle tone.
+If no photo shows enough of the body to judge (only a face), set size to null. Say which photos
+you judged from.
+Reply with only a JSON object: {\"size\": 1-5 or null, \"photos\": [numbers]}";
+
+/// Photos sent for body size: the profile picture and the next three, where full and half-body
+/// shots usually are.
+const BODY_PHOTOS: usize = 4;
 
 /// Photos sent for the nose: the profile picture and the next two, where the face is largest.
 const NOSE_PHOTOS: usize = 3;
@@ -256,9 +300,11 @@ impl TraitExtractor for LanguageModelTraitExtractor {
         let images: Vec<Image> = photos
             .iter()
             .zip(downloads)
-            .filter_map(|(photo, data)| data.map(|data_url| (photo.label, data_url)))
+            // Numbered before dropping failed downloads, so "photo 5" in evidence is always the
+            // fifth photo listed for the talent.
             .enumerate()
-            .map(|(n, (label, data_url))| Image {
+            .filter_map(|(n, (photo, data))| data.map(|data_url| (n, photo.label, data_url)))
+            .map(|(n, label, data_url)| Image {
                 caption: format!("Photo {} ({label}):", n + 1),
                 data_url,
             })
@@ -268,7 +314,7 @@ impl TraitExtractor for LanguageModelTraitExtractor {
             return Err(laravel::Error::msg("none of the talent's photos could be downloaded"));
         }
 
-        read_images(&images, vocabulary).await
+        read_images(&images, vocabulary, Outfits::Read).await
     }
 }
 
@@ -281,15 +327,27 @@ impl PhotoReader for LanguageModelTraitExtractor {
             data_url: data_url.to_string(),
         };
 
-        read_images(&[image], vocabulary).await
+        // What a reference photo's model happens to wear is not what the caster is casting.
+        read_images(&[image], vocabulary, Outfits::Skip).await
     }
 }
 
-/// The photo prompt and the separate nose reading, over the same images.
-async fn read_images(images: &[Image], vocabulary: &TraitVocabulary) -> laravel::Result<Vec<Trait>> {
-    let faces = &images[..images.len().min(NOSE_PHOTOS)];
+#[derive(Clone, Copy, PartialEq)]
+enum Outfits {
+    Read,
+    Skip,
+}
 
-    let (described, nose) = laravel::task::join!(
+/// The photo prompt, the separate nose reading and the outfit reading, over the same images.
+async fn read_images(
+    images: &[Image],
+    vocabulary: &TraitVocabulary,
+    outfits: Outfits,
+) -> laravel::Result<Vec<Trait>> {
+    let faces = &images[..images.len().min(NOSE_PHOTOS)];
+    let bodies = &images[..images.len().min(BODY_PHOTOS)];
+
+    let (described, nose, worn, body) = laravel::task::join!(
         ask(
             PHOTOS,
             vocabulary,
@@ -297,9 +355,49 @@ async fn read_images(images: &[Image], vocabulary: &TraitVocabulary) -> laravel:
             images,
         ),
         complete_json(NOSE, "Judge the nose. JSON only.", faces),
+        async {
+            match outfits {
+                Outfits::Read => Some(
+                    // No registry here: listed garments with colours anchor the model ("gray
+                    // tie" was written for a red one). Garment words need no help with spelling.
+                    ask(
+                        OUTFIT,
+                        &TraitVocabulary::default(),
+                        "Record what this talent wears in the photos above.",
+                        images,
+                    )
+                    .await,
+                ),
+                Outfits::Skip => None,
+            }
+        },
+        complete_json(BODY, "Judge the body size. JSON only.", bodies),
     );
 
-    let mut traits = described?;
+
+    // Clothing comes only from the outfit reading, which looks at it photo by photo.
+    let mut traits: Vec<Trait> = described?
+        .into_iter()
+        .filter(|t| {
+            let facet = crate::discovery::entities::facet_key(&t.facet);
+            let value = crate::discovery::entities::value_key(&t.value);
+
+            // Build is muscle tone only; size comes from the body reading, so the two never
+            // disagree ("build: slim" beside "body size: average").
+            !facet.starts_with("wearing.")
+                && (facet != "build" || matches!(value.as_str(), "athletic" | "muscular" | "toned"))
+        })
+        .collect();
+
+    // Outfits are extras like the nose: a failed call costs only them. Only `wearing.*` is kept
+    // from this call, so it can never restate the face or body.
+    match worn {
+        Some(Ok(worn)) => traits.extend(worn.into_iter().filter(|t| {
+            crate::discovery::entities::facet_key(&t.facet).starts_with("wearing.")
+        })),
+        Some(Err(error)) => tracing::warn!(%error, "outfit reading failed"),
+        None => {}
+    }
 
     // The nose is an extra: a failed call costs only the nose, not the photo section.
     match nose {
@@ -309,6 +407,15 @@ async fn read_images(images: &[Image], vocabulary: &TraitVocabulary) -> laravel:
                 .traits(&format!("proportions compared in photos 1-{}", faces.len())),
         ),
         Err(error) => tracing::warn!(%error, "nose reading failed"),
+    }
+
+    // Body size, like the nose, costs only itself when its call fails.
+    match body {
+        Ok(reading) => {
+            let reading: BodyReading = serde_json::from_value(reading).unwrap_or_default();
+            traits.extend(reading.traits());
+        }
+        Err(error) => tracing::warn!(%error, "body size reading failed"),
     }
 
     Ok(traits)
@@ -321,7 +428,7 @@ async fn ask(
     images: &[Image],
 ) -> laravel::Result<Vec<Trait>> {
     let registry = if vocabulary.is_empty() {
-        "(empty: you are describing the first talents)".to_string()
+        "(none listed: write what you see)".to_string()
     } else {
         vocabulary.describe()
     };

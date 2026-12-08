@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::discovery::entities::{
-    Candidate, Facets, HeldTrait, Intent, LabelledPhoto, OnboardingSections, RegistryEntry,
+    BriefRole,    Candidate, Facets, HeldTrait, Intent, LabelledPhoto, OnboardingSections, RegistryEntry,
     ResolvedRequirement, SynonymGroup, Talent, TalentProfile, Trait, TraitRequirement,
     TraitVocabulary, Vocabulary,
 };
@@ -80,6 +80,11 @@ pub trait PhotoReader {
     ) -> impl Future<Output = laravel::Result<Vec<Trait>>> + Send;
 }
 
+/// Splits a pasted casting brief into the roles it asks for.
+pub trait BriefReader {
+    fn read(&self, brief: &str) -> impl Future<Output = laravel::Result<Vec<BriefRole>>> + Send;
+}
+
 pub trait QueryParser {
     /// Split a phrase into constraints and per-engine queries, mapping what the caster means
     /// onto the values in `vocabulary`.
@@ -108,6 +113,18 @@ pub trait TraitRepository {
         min_confidence: f64,
     ) -> impl Future<Output = laravel::Result<Vec<i64>>> + Send;
 
+    /// Every talent holding a value in any of `facets` other than `except_ids`, at `min_confidence`
+    /// or above: who is on record with something else.
+    fn holding_facets(
+        &self,
+        facets: &[String],
+        except_ids: &[i64],
+        min_confidence: f64,
+    ) -> impl Future<Output = laravel::Result<Vec<i64>>> + Send;
+
+    /// Every talent whose photos have been read into traits.
+    fn photo_read(&self) -> impl Future<Output = laravel::Result<Vec<i64>>> + Send;
+
     /// Talents holding any of `trait_ids`, most confidently held first.
     fn holders(
         &self,
@@ -123,7 +140,8 @@ pub trait TraitRepository {
         trait_ids: &[i64],
     ) -> impl Future<Output = laravel::Result<HashMap<i64, Vec<HeldTrait>>>> + Send;
 
-    /// Talents whose onboarding is waiting to be analyzed, or every talent when `fresh`.
+    /// Talents whose onboarding is waiting to be analyzed (never, or with older prompts), or every
+    /// talent when `fresh`.
     fn sources(
         &self,
         ids: &[i64],

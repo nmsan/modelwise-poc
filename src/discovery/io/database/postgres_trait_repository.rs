@@ -48,6 +48,7 @@ struct HeldRow {
     confidence: f64,
     self_reported: bool,
     source: String,
+    evidence: Option<String>,
 }
 
 #[derive(db::FromRow)]
@@ -218,6 +219,36 @@ impl TraitRepository for PostgresTraitRepository {
         .await
     }
 
+    async fn holding_facets(
+        &self,
+        facets: &[String],
+        except_ids: &[i64],
+        min_confidence: f64,
+    ) -> laravel::Result<Vec<i64>> {
+        if facets.is_empty() {
+            return Ok(vec![]);
+        }
+
+        // An id that is never a registry id, so the NOT IN list is never empty.
+        let mut except = except_ids.to_vec();
+        except.push(-1);
+
+        db::query!(
+            "SELECT DISTINCT t.talent_id FROM talent_traits t
+             JOIN trait_registry r ON r.id = t.trait_id
+             WHERE r.facet IN ({...facets}) AND t.trait_id NOT IN ({...except})
+               AND t.confidence >= {min_confidence}"
+        )
+        .select_as::<i64>()
+        .await
+    }
+
+    async fn photo_read(&self) -> laravel::Result<Vec<i64>> {
+        db::query!("SELECT DISTINCT talent_id FROM talent_traits WHERE source = 'photos'")
+            .select_as::<i64>()
+            .await
+    }
+
     async fn holders(
         &self,
         trait_ids: &[i64],
@@ -253,7 +284,8 @@ impl TraitRepository for PostgresTraitRepository {
         let rows: Vec<HeldRow> = db::query!(
             "SELECT talent_id, trait_id, max(confidence)::float8 AS confidence,
                     bool_or(self_reported) AS self_reported,
-                    (array_agg(source ORDER BY confidence DESC))[1] AS source
+                    (array_agg(source ORDER BY confidence DESC))[1] AS source,
+                    (array_agg(evidence ORDER BY confidence DESC))[1] AS evidence
              FROM talent_traits
              WHERE talent_id IN ({...talent_ids}) AND trait_id IN ({...trait_ids})
              GROUP BY talent_id, trait_id"
@@ -269,6 +301,7 @@ impl TraitRepository for PostgresTraitRepository {
                 confidence: row.confidence,
                 self_reported: row.self_reported,
                 section: row.source,
+                evidence: row.evidence,
             });
         }
 
@@ -282,6 +315,9 @@ impl TraitRepository for PostgresTraitRepository {
         limit: u64,
     ) -> laravel::Result<Vec<(i64, OnboardingSections)>> {
         let limit = limit as i64;
+        // Read with older prompts counts as waiting too: a prompt change re-runs only the
+        // talents it has not reached yet.
+        let current = crate::discovery::use_cases::ANALYSIS_VERSION;
 
         let rows: Vec<SourceRow> = if ids.is_empty() {
             // A stable but shuffled order, so a trial of 50 is a spread of the roster rather
@@ -289,6 +325,7 @@ impl TraitRepository for PostgresTraitRepository {
             db::query!(
                 "SELECT talent_id, sections FROM talent_sources
                  WHERE {fresh} OR analyzed_at IS NULL
+                    OR analysis_version IS DISTINCT FROM {current}
                  ORDER BY md5(talent_id::text)
                  LIMIT {limit}"
             )
@@ -297,7 +334,8 @@ impl TraitRepository for PostgresTraitRepository {
         } else {
             db::query!(
                 "SELECT talent_id, sections FROM talent_sources
-                 WHERE talent_id IN ({...ids}) AND ({fresh} OR analyzed_at IS NULL)
+                 WHERE talent_id IN ({...ids})
+                   AND ({fresh} OR analyzed_at IS NULL OR analysis_version IS DISTINCT FROM {current})
                  ORDER BY talent_id
                  LIMIT {limit}"
             )

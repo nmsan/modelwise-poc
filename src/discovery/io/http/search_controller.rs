@@ -4,17 +4,17 @@ use laravel::routing::Router;
 use serde::Serialize;
 
 use crate::discovery::entities::{
-    AgeBand, Facets, Intent, NameMatch, ResolvedRequirement, Scope, ScoredTalent, TalentProfile,
+    AgeBand, BriefRole, Facets, Intent, NameMatch, ResolvedRequirement, Scope, ScoredTalent, TalentProfile,
     Weights,
 };
 use crate::discovery::io::ai::{
-    LanguageModelQueryParser, LanguageModelTraitExtractor, VoyageEmbedder, VoyagePhotoEmbedder,
+    LanguageModelBriefReader, LanguageModelQueryParser, LanguageModelTraitExtractor, VoyageEmbedder, VoyagePhotoEmbedder,
 };
 use crate::discovery::io::database::{PostgresTalentRepository, PostgresTraitRepository};
 use crate::discovery::use_cases::contracts::TalentRepository;
 use crate::discovery::use_cases::{
-    FilterOptions, FindTalentByNameAction, GetFilterOptionsAction, GetTalentProfileAction,
-    SearchTalentsAction, SearchTalentsCommand,
+    BRIEF_MAX_CHARS, FilterOptions, FindTalentByNameAction, GetFilterOptionsAction,
+    GetTalentProfileAction, SearchTalentsAction, SearchTalentsCommand, SplitBriefAction,
 };
 
 fn search_talents() -> SearchTalentsAction<
@@ -46,8 +46,13 @@ pub fn routes(route: &mut Router) {
     route
         .post("/search/photo", photo_search_handler)
         .middleware(laravel::http::middleware::Timeout::after(2.minutes()));
+    // One call to split the brief, then every role searched at once.
+    route
+        .post("/search/brief", brief_search_handler)
+        .middleware(laravel::http::middleware::Timeout::after(3.minutes()));
     route.get("/facets", facets_handler);
     route.get("/talents/{talent}", profile_handler);
+    route.get("/talents/{talent}/photos", photos_handler);
 }
 
 #[laravel::query]
@@ -157,6 +162,78 @@ async fn photo_search_handler(
     }
 
     search(input, Some(photo)).await
+}
+
+/// A whole casting brief, pasted as text.
+#[laravel::input]
+pub struct BriefSearch {
+    pub brief: String,
+}
+
+#[derive(Serialize)]
+pub struct RoleResults {
+    role: BriefRole,
+    results: Option<Results>,
+    /// Why this role's search failed, when it did; the other roles still show.
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct BriefResults {
+    roles: Vec<RoleResults>,
+}
+
+async fn brief_search_handler(
+    Query(input): Query<SearchInput>,
+    Json(body): Json<BriefSearch>,
+) -> laravel::Result<Json<BriefResults>> {
+    if body.brief.chars().count() > BRIEF_MAX_CHARS {
+        return Err(laravel::abort_with(
+            laravel::http::StatusCode::PAYLOAD_TOO_LARGE,
+            "The brief is too long. Paste one casting email at a time.",
+        ));
+    }
+
+    let roles = SplitBriefAction::new(LanguageModelBriefReader)
+        .execute(&body.brief)
+        .await?;
+
+    let searches = roles
+        .iter()
+        .map(|role| search(role_input(&input, &role.search), None));
+    let found = futures_util::future::join_all(searches).await;
+
+    Ok(Json(BriefResults {
+        roles: roles
+            .into_iter()
+            .zip(found)
+            .map(|(role, result)| match result {
+                Ok(Json(results)) => RoleResults { role, results: Some(results), error: None },
+                Err(error) => {
+                    tracing::warn!(%error, role = %role.title, "brief role search failed");
+                    RoleResults { role, results: None, error: Some(error.to_string()) }
+                }
+            })
+            .collect(),
+    }))
+}
+
+/// One role's search. The sidebar's gender, age, country and hair filters are left out: the
+/// roles of one brief differ in exactly those, and each role states its own.
+fn role_input(input: &SearchInput, phrase: &str) -> SearchInput {
+    SearchInput {
+        q: phrase.to_string(),
+        gender: None,
+        age: None,
+        country: None,
+        hair: None,
+        scope: input.scope.clone(),
+        text_weight: input.text_weight,
+        semantic_weight: input.semantic_weight,
+        photo_weight: input.photo_weight,
+        trait_weight: input.trait_weight,
+        analyzed: input.analyzed.clone(),
+    }
 }
 
 async fn search(input: SearchInput, photo: Option<String>) -> laravel::Result<Json<Results>> {
@@ -397,6 +474,46 @@ async fn profile_handler(Params(id): Params<i64>) -> laravel::Result<Json<Talent
         .or_abort(404)?;
 
     Ok(Json(profile))
+}
+
+#[derive(Serialize)]
+pub struct ReadPhoto {
+    number: usize,
+    label: &'static str,
+    path: String,
+}
+
+/// The photos the AI read for this talent, numbered as it saw them, so "photo 5" in a trait's
+/// evidence can be checked. Minors' photos are never read, so none are listed for them.
+async fn photos_handler(Params(id): Params<i64>) -> laravel::Result<Json<Vec<ReadPhoto>>> {
+    use crate::discovery::use_cases::contracts::TraitRepository;
+
+    let Some((_, sections)) = PostgresTraitRepository
+        .sources(&[id], true, 1)
+        .await?
+        .into_iter()
+        .next()
+    else {
+        return Ok(Json(vec![]));
+    };
+
+    if !sections.adult() {
+        return Ok(Json(vec![]));
+    }
+
+    Ok(Json(
+        sections
+            .photos
+            .for_analysis(crate::discovery::use_cases::PHOTOS_PER_TALENT)
+            .into_iter()
+            .enumerate()
+            .map(|(n, photo)| ReadPhoto {
+                number: n + 1,
+                label: photo.label,
+                path: photo.path,
+            })
+            .collect(),
+    ))
 }
 
 async fn page() -> Html<&'static str> {

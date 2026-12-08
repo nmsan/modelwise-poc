@@ -248,8 +248,17 @@ mod traits {
 
     use super::{command, roster};
 
-    /// Talent 5 holds trait 1 ("face.nose: small"); nobody else holds anything.
-    struct OneHolder;
+    /// Talent 5 holds trait 1 ("face.nose: small"). `others` hold a different value in the same
+    /// facet; the rest have nothing on record.
+    struct OneHolder {
+        others: Vec<i64>,
+    }
+
+    impl OneHolder {
+        fn new(others: &[i64]) -> Self {
+            Self { others: others.to_vec() }
+        }
+    }
 
     impl TraitRepository for OneHolder {
         async fn vocabulary(&self, _n: usize) -> laravel::Result<TraitVocabulary> {
@@ -279,6 +288,14 @@ mod traits {
             Ok(if ids.contains(&1) { vec![5] } else { vec![] })
         }
 
+        async fn holding_facets(&self, _f: &[String], _e: &[i64], _m: f64) -> laravel::Result<Vec<i64>> {
+            Ok(self.others.clone())
+        }
+
+        async fn photo_read(&self) -> laravel::Result<Vec<i64>> {
+            Ok(vec![1, 2, 3, 4, 5])
+        }
+
         async fn holders(&self, _ids: &[i64], _f: &Facets, _l: u64) -> laravel::Result<Vec<i64>> {
             Ok(vec![5])
         }
@@ -295,6 +312,7 @@ mod traits {
                     confidence: 0.9,
                     self_reported: false,
                     section: "photos".into(),
+                    evidence: None,
                 }],
             )]))
         }
@@ -343,7 +361,7 @@ mod traits {
             FakePhotoEmbedder::default(),
             parser,
         )
-        .with_traits(OneHolder)
+        .with_traits(OneHolder::new(&[1, 2]))
         .execute(command("small nose"))
         .await
         .unwrap();
@@ -354,6 +372,14 @@ mod traits {
     }
 
     async fn search_requiring(value: &str, strength: Strength) -> app::discovery::use_cases::SearchOutcome {
+        search_requiring_with(value, strength, &[1, 2]).await
+    }
+
+    async fn search_requiring_with(
+        value: &str,
+        strength: Strength,
+        others: &[i64],
+    ) -> app::discovery::use_cases::SearchOutcome {
         let parser = FakeQueryParser {
             intent: Intent {
                 terms: "small nose".into(),
@@ -374,26 +400,32 @@ mod traits {
             FakePhotoEmbedder::default(),
             parser,
         )
-        .with_traits(OneHolder)
+        .with_traits(OneHolder::new(others))
         .execute(command("small nose"))
         .await
         .unwrap()
     }
 
     #[tokio::test]
-    async fn a_named_look_leaves_out_everyone_without_it() {
+    async fn a_named_look_leaves_out_only_those_on_record_without_it() {
         let outcome = search_requiring("small", Strength::Must).await;
 
         let ids: Vec<i64> = outcome.talents.iter().map(|t| t.talent.id).collect();
-        assert_eq!(ids, [5]);
-        assert_eq!(outcome.talents[0].match_percent, 100);
+        assert_eq!(ids[0], 5, "the holder first");
+        assert!(!ids.contains(&1) && !ids.contains(&2), "on record with another nose: out");
+        assert!(ids.contains(&3) && ids.contains(&4), "nothing on record: shown");
+
+        let unrecorded = outcome.talents.iter().find(|t| t.talent.id == 3).unwrap();
+        assert_eq!(unrecorded.unconfirmed_traits, ["face nose: small"]);
+        assert!(outcome.talents[0].unconfirmed_traits.is_empty());
     }
 
     #[tokio::test]
-    async fn a_look_nobody_has_gives_no_results() {
-        let outcome = search_requiring("unheard", Strength::Must).await;
+    async fn a_look_nobody_has_on_record_shows_everyone_unknown_to_confirm() {
+        let outcome = search_requiring_with("unheard", Strength::Must, &[]).await;
 
-        assert!(outcome.talents.is_empty(), "never the nearest misses");
+        assert_eq!(outcome.talents.len(), 5, "missing data is never a no");
+        assert!(outcome.talents.iter().all(|t| t.unconfirmed_traits == ["face nose: unheard"]));
         assert_eq!(outcome.unknown_looks, ["face nose: unheard"]);
     }
 
@@ -404,6 +436,16 @@ mod traits {
         assert!(!outcome.talents.is_empty());
         assert!(outcome.talents.iter().all(|t| t.talent.id != 5));
         assert!(outcome.talents.iter().all(|t| (0..=100).contains(&t.match_percent)));
+    }
+
+    #[tokio::test]
+    async fn a_ruled_out_look_another_source_denies_is_shown_flagged() {
+        // Talent 5 has it by one source and holds another value by another ("tattoos: no",
+        // stated, beside "tattoos: yes", seen).
+        let outcome = search_requiring_with("small", Strength::Avoid, &[5]).await;
+
+        let flagged = outcome.talents.iter().find(|t| t.talent.id == 5).expect("kept for the caster");
+        assert_eq!(flagged.conflicting_traits, ["face nose: small"]);
     }
 
     fn nose(confidence: f64) -> Trait {
@@ -428,7 +470,7 @@ mod traits {
             FakePhotoEmbedder::default(),
             FakeQueryParser::default(),
         )
-        .with_traits(OneHolder)
+        .with_traits(OneHolder::new(&[1, 2]))
         .with_photo_reader(FakePhotoReader { traits: vec![nose(0.9), nose(0.2)], fails: false })
         .execute(by_photo(""))
         .await
@@ -448,7 +490,7 @@ mod traits {
             FakePhotoEmbedder { fails: true },
             FakeQueryParser::default(),
         )
-        .with_traits(OneHolder)
+        .with_traits(OneHolder::new(&[1, 2]))
         .with_photo_reader(FakePhotoReader { traits: vec![], fails: true })
         .execute(by_photo(""))
         .await;
@@ -464,7 +506,7 @@ mod traits {
             FakePhotoEmbedder::default(),
             FakeQueryParser::default(),
         )
-        .with_traits(OneHolder)
+        .with_traits(OneHolder::new(&[1, 2]))
         .with_photo_reader(FakePhotoReader { traits: vec![], fails: true })
         .execute(by_photo(""))
         .await

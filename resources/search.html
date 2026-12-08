@@ -89,6 +89,10 @@
   .card .meta{font-size:14px;color:var(--muted)}
   .card .tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;min-height:26px}
   .tag{font-size:12px;font-weight:500;padding:4px 9px;border-radius:99px;background:var(--tint);color:var(--muted-2)}
+  .tag.confirm{background:#FFF6E0;color:#8A5A00;border:1px solid #F2DDA4}
+  .tag.conflict{background:#FDECEC;color:#9B2C2C;border:1px solid #F5C2C2}
+  .pf-traits li.confirm{color:#8A5A00}
+  .pf-traits li.conflict{color:#9B2C2C}
   .tag.trait{background:transparent;border:1px solid var(--tint);color:var(--muted-2)}
   .pf-traits{margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--muted-2)}
   .pf-traits li{margin:2px 0}
@@ -108,6 +112,17 @@
   .divider-row:before,.divider-row:after{content:'';height:1px;background:var(--line);flex:1}
   .hint{background:#FFF;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:14px;color:var(--muted-2)}
   .hint b{color:var(--ink)}
+  .brief-role{border-top:1px solid var(--line);padding:20px 0 8px}
+  .brief-role:first-of-type{border-top:0;padding-top:4px}
+  .brief-role-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 6px}
+  .brief-role-head h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.2px}
+  .brief-role-head .n{font-size:13px;color:var(--muted)}
+  .brief-search{margin:0 0 10px;font-size:14px;color:var(--muted-2);line-height:1.5}
+  .brief-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+  .brief-acts button{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:99px;border:1px solid var(--line-input);background:#FFF;color:var(--ink);cursor:pointer}
+  .brief-acts button:hover{border-color:var(--green)}
+  .brief-not{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .brief-more{font-size:13px;color:var(--muted);margin:10px 0 0}
   .state{background:#FFF;border:1px solid var(--line);border-radius:16px;padding:28px}
   .state h2{margin:0 0 8px;font-size:22px;font-weight:600;letter-spacing:-.3px}
   .state p{margin:0 0 16px;font-size:15px;color:var(--muted);max-width:46ch}
@@ -175,6 +190,19 @@
   .pf-name{margin:4px 0 6px;font-size:28px;font-weight:700;letter-spacing:-.6px;line-height:1.1}
   .pf-where{font-size:15px;color:var(--muted);margin:0 0 14px}
   .pf-quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .pf-traits .seen{display:block;font-size:12px;color:var(--muted);margin:1px 0 4px 16px}
+  .pf-read{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .pf-read a{position:relative;display:block;width:76px;height:96px;border-radius:8px;overflow:hidden;background:var(--tint-2)}
+  .pf-read img{width:100%;height:100%;object-fit:cover}
+  .pf-read b{position:absolute;left:4px;top:4px;min-width:18px;height:18px;border-radius:9px;background:rgba(0,0,0,.7);color:#FFF;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  .pf-why{display:flex;flex-wrap:wrap;gap:12px}
+  .pf-why figure{margin:0;width:168px;display:flex;flex-direction:column;gap:6px}
+  .pf-why a{display:block;position:relative;width:168px;height:210px;border-radius:10px;overflow:hidden;background:var(--tint-2)}
+  .pf-why img{width:100%;height:100%;object-fit:cover}
+  .pf-why b{position:absolute;left:6px;top:6px;min-width:20px;height:20px;border-radius:10px;background:rgba(0,0,0,.7);color:#FFF;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+  .pf-why figcaption{font-size:13px;line-height:1.35;color:var(--ink)}
+  .pf-read a.used{outline:3px solid var(--green);outline-offset:-3px}
+  .pf-read-note{font-size:13px;color:var(--muted)}
   .pf-match{display:flex;flex-direction:column;gap:6px;background:var(--tint-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   .pf-match .top{display:flex;align-items:baseline;gap:8px}
   .pf-match .pct{font-size:22px;font-weight:700;letter-spacing:-.4px}
@@ -228,11 +256,18 @@
     <div class="seg" role="group" aria-label="Search mode">
       <button id="modeDescribe" aria-pressed="true">Describe</button>
       <button id="modePhoto" aria-pressed="false">Photo</button>
+      <button id="modeBrief" aria-pressed="false">Brief</button>
     </div>
 
     <label class="field" id="describeField">
       <span class="field-label">Describe the look <span class="ai-badge">AI</span></span>
       <textarea id="q" rows="4" placeholder="Man around 30 from Belgium, some acting experience — or a talent&apos;s name"></textarea>
+    </label>
+
+    <label class="field" id="briefField" hidden>
+      <span class="field-label">Paste a casting brief <span class="ai-badge">AI</span></span>
+      <textarea id="briefText" rows="12" placeholder="Paste the whole email. Every role in it is found and searched on its own; dates, fees and buyout are set aside."></textarea>
+      <span style="font-size:13px;color:var(--muted)">Each role states its own gender, age and country, so the filters below are not applied.</span>
     </label>
 
     <div class="photo-field" id="photoField" hidden>
@@ -414,9 +449,26 @@ function saveShortlists() {
 }
 
 /* ---------- filter state ---------- */
+// "hair length: long (photos, 0.9) — …" or "license driving: yes" as a short chip label.
+const shortLook = m => {
+  const what = m.split(' — ')[0].split(' (')[0].split(' or ')[0];
+  const [facet, value] = what.split(': ');
+  return value && !['yes', 'no'].includes(value) ? value : facet;
+};
+
 /* ---------- reference photo ---------- */
 let refPhoto = null;
 const photoMode = () => $('modePhoto').getAttribute('aria-pressed') === 'true';
+const briefMode = () => $('modeBrief').getAttribute('aria-pressed') === 'true';
+let briefRoles = [];
+
+function setMode(mode) {
+  for (const [id, field] of [['modeDescribe', 'describeField'], ['modePhoto', 'photoField'], ['modeBrief', 'briefField']]) {
+    const on = id === 'mode' + mode;
+    $(id).setAttribute('aria-pressed', String(on));
+    $(field).hidden = !on;
+  }
+}
 
 // Shrunk in the browser before upload: 1024px on the long side is plenty to read a face, and
 // keeps the request far below the server's body limit.
@@ -497,7 +549,9 @@ function card(t) {
       <span class="tags">
         ${tag ? `<span class="tag">${esc(tag)}</span>` : ''}
         ${t.height ? `<span class="tag">${Math.round(t.height)}cm</span>` : ''}
-        ${(t.matched_traits || []).slice(0, 2).map(m => `<span class="tag trait" title="${esc(m)}">✓ ${esc(m.split(': ')[1].split(' (')[0])}</span>`).join('')}
+        ${(t.matched_traits || []).filter(m => !/^(gender|age[ .:])/.test(m)).slice(0, 2).map(m => `<span class="tag trait" title="${esc(m)}">✓ ${esc(m.split(': ')[1].split(' (')[0])}</span>`).join('')}
+        ${(t.conflicting_traits || []).length ? `<span class="tag conflict" title="What they stated and what their photos show disagree: ${esc(t.conflicting_traits.join(', '))}">⚠ check ${esc(shortLook(t.conflicting_traits[0]))}</span>` : ''}
+        ${(t.unconfirmed_traits || []).length ? `<span class="tag confirm" title="Nothing on record yet — confirm with the talent: ${esc(t.unconfirmed_traits.join(', '))}">? confirm ${esc(shortLook(t.unconfirmed_traits[0]))}${t.unconfirmed_traits.length > 1 ? ` +${t.unconfirmed_traits.length - 1}` : ''}</span>` : ''}
       </span>
     </span>
     </button>
@@ -584,9 +638,12 @@ function render(data, phrase) {
       + `<span class="c">${data.eligible} of ${data.total} eligible</span>`
     : `<span class="c">No hard constraints — nobody excluded</span>`;
 
-  const unknown = data.unknown_name
-    ? `<div class="hint">No talent named <b>${esc(phrase)}</b>. Showing talents that match it as a description instead.</div>`
+  const unrecorded = (data.unknown_looks || []).length
+    ? `<div class="hint">No talent has <b>${data.unknown_looks.map(esc).join('</b>, <b>')}</b> on record yet. Everyone shown needs it confirmed.</div>`
     : '';
+  const unknown = unrecorded + (data.unknown_name
+    ? `<div class="hint">No talent named <b>${esc(phrase)}</b>. Showing talents that match it as a description instead.</div>`
+    : '');
   const divider = named ? `<div class="divider-row"><span>Other talents matching the description</span></div>` : '';
 
   if (!data.talents.length) {
@@ -622,7 +679,17 @@ function matchBox(hit) {
   if (!hit || !hit.ranked) return '';
   const parts = [['Traits', hit.trait_part], ['Meaning', hit.semantic_part], ['Keywords', hit.text_part], ['Photo', hit.photo_part], ['Preferred values', hit.preference_part], ['Completeness', hit.completeness_part]]
     .filter(([k, v]) => (k !== 'Preferred values' && k !== 'Traits') || v > 0);
-  const reasons = [...(hit.matched_traits || []).map(m => `<li>✓ ${esc(m)}</li>`), ...(hit.avoided_traits || []).map(m => `<li class="avoid">✗ ${esc(m)}</li>`)];
+  // "label (source, 0.9) — evidence": the evidence goes on its own quieter line.
+  const reason = (mark, cls) => m => {
+    const [what, seen] = m.split(' — ');
+    return `<li${cls}>${mark} ${esc(what)}${seen ? `<span class="seen">${esc(seen)}</span>` : ''}</li>`;
+  };
+  const reasons = [
+    ...(hit.matched_traits || []).map(reason('✓', '')),
+    ...(hit.conflicting_traits || []).map(m => `<li class="conflict">⚠ ${esc(m)}<span class="seen">What they stated and what their photos show disagree. Check the photos below.</span></li>`),
+    ...(hit.unconfirmed_traits || []).map(m => `<li class="confirm">? ${esc(m)}<span class="seen">Nothing on record yet. Confirm with the talent.</span></li>`),
+    ...(hit.avoided_traits || []).map(reason('✗', ' class="avoid"')),
+  ];
   const max = Math.max(...parts.map(([, v]) => v || 0), 0.0001);
   return `<div class="pf-match" aria-label="Match for this search">
       <div class="top"><span class="pct">${hit.match_percent}%</span><span class="lbl">match for this search</span></div>
@@ -654,6 +721,17 @@ function profileHtml(t, hit) {
         ${matchBox(hit)}
       </div>
     </div>
+
+    <section class="pf-section" id="pfWhy" hidden>
+      <h3>Seen in these photos</h3>
+      <div class="pf-why" id="pfWhyPhotos"></div>
+    </section>
+
+    <section class="pf-section" id="pfRead" hidden>
+      <h3>Photos the AI read</h3>
+      <p class="pf-read-note">Numbered as the AI saw them: "photo 5" in a match is the fifth here.</p>
+      <div class="pf-read" id="pfReadPhotos"></div>
+    </section>
 
     <section class="pf-section">
       <h3>Appearance</h3>
@@ -737,6 +815,56 @@ async function openProfile(id, { push = true } = {}) {
   $('pfBody').innerHTML = profileHtml(t, seen[t.id] || hit);
   $('pfBody').scrollTop = 0;
   profileFoot(t);
+  showReadPhotos(t.id, token, seen[t.id] || hit);
+}
+
+// Photo numbers an evidence line names: "photo 5", "photos 2 and 5", "photos 1, 2, 4",
+// "photos 1-3".
+function photoNumbers(evidence) {
+  const found = new Set();
+  for (const m of (evidence || '').matchAll(/photos?\s+((?:\d+(?:\s*(?:-|–|to)\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)/gi)) {
+    for (const r of m[1].matchAll(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/g)) {
+      const from = +r[1], to = r[2] ? Math.min(+r[2], from + 10) : from;
+      for (let n = from; n <= to; n++) found.add(n);
+    }
+  }
+  return [...found];
+}
+
+// The photos the AI read, numbered as it saw them. The ones a match's evidence names come
+// first and large, captioned with what was seen in each, so a caster can check every match.
+async function showReadPhotos(id, token, hit) {
+  let photos = [];
+  try {
+    const res = await fetch('/talents/' + encodeURIComponent(id) + '/photos');
+    if (res.ok) photos = await res.json();
+  } catch { return; }
+  if (token !== profileToken || !photos.length || !$('pfRead')) return;
+
+  const byNumber = new Map(photos.map(p => [p.number, p]));
+  const seenIn = new Map();
+  for (const m of (hit && hit.matched_traits) || []) {
+    const [what, evidence] = m.split(' — ');
+    const look = what.split(' (')[0];
+    for (const n of photoNumbers(evidence)) {
+      if (!byNumber.has(n)) continue;
+      if (!seenIn.has(n)) seenIn.set(n, []);
+      if (!seenIn.get(n).includes(look)) seenIn.get(n).push(look);
+    }
+  }
+
+  const src = (p, size) => `${esc(CDN + p.path)}?twic=v1/cover=${size}`;
+  const why = [...seenIn.entries()].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]).slice(0, 6);
+  if (why.length) {
+    $('pfWhyPhotos').innerHTML = why.map(([n, looks]) => {
+      const p = byNumber.get(n);
+      return `<figure><a href="${esc(CDN + p.path)}" target="_blank" rel="noopener"><img src="${src(p, '336x420')}" alt="Photo ${n}, ${esc(p.label)}" loading="lazy"><b>${n}</b></a><figcaption>${looks.map(esc).join(' · ')}</figcaption></figure>`;
+    }).join('');
+    $('pfWhy').hidden = false;
+  }
+
+  $('pfReadPhotos').innerHTML = photos.map(p => `<a href="${esc(CDN + p.path)}" target="_blank" rel="noopener" class="${seenIn.has(p.number) ? 'used' : ''}" title="Photo ${p.number}: ${esc(p.label)}"><img src="${src(p, '152x192')}" alt="Photo ${p.number}, ${esc(p.label)}" loading="lazy"><b>${p.number}</b></a>`).join('');
+  $('pfRead').hidden = false;
 }
 
 function closeProfile({ pop = true } = {}) {
@@ -754,7 +882,92 @@ function closeProfile({ pop = true } = {}) {
 }
 
 /* ---------- search ---------- */
+async function runBrief() {
+  const brief = $('briefText').value.trim();
+  const token = ++inFlight;
+  $('countRow').hidden = true;
+  $('applied').innerHTML = '';
+  if (!brief) { renderStart(); return; }
+
+  // Only the trial switches travel: the brief itself stays out of the URL, it is the client's.
+  const p = new URLSearchParams();
+  const page = new URLSearchParams(location.search);
+  for (const key of ['analyzed', 'trait_weight']) if (page.has(key)) p.set(key, page.get(key));
+  const scope = document.querySelector('[data-scope][aria-pressed="true"]');
+  if (scope && scope.dataset.scope !== 'all') p.set('scope', scope.dataset.scope);
+
+  $('out').innerHTML = `<div class="state"><h2>Reading the brief…</h2><p>Finding each role, then searching the roster for every one. This takes up to a minute.</p></div>`;
+
+  let data;
+  try {
+    const res = await fetch('/search/brief?' + p.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ brief }),
+    });
+    if (!res.ok) throw new Error(`the server returned ${res.status}`);
+    data = await res.json();
+  } catch (error) {
+    if (token !== inFlight) return;
+    $('out').innerHTML = `<div class="state"><h2>Reading the brief failed</h2><p>${esc(error.message)}. Try again.</p></div>`;
+    return;
+  }
+  if (token !== inFlight) return;
+  renderBrief(data);
+}
+
+const BRIEF_SHOWN = 8;
+
+function renderBrief(data) {
+  seen = {};
+  briefRoles = data.roles.map(r => r.role);
+  if (!data.roles.length) {
+    $('out').innerHTML = `<div class="state"><h2>No role found in this text</h2><p>Paste the casting email itself: who they are looking for, with ages, looks and where they live.</p></div>`;
+    return;
+  }
+  const n = data.roles.length;
+  const head = `<div class="hint">Found <b>${n} role${n === 1 ? '' : 's'}</b> in the brief. Each is searched on its own; open one to refine it, or add a mood photo.</div>`;
+  $('out').innerHTML = head + data.roles.map((r, i) => {
+    const role = r.role;
+    const people = role.people ? `${role.people} ${role.people === 1 ? 'person' : 'people'}` : '';
+    const acts = `<div class="brief-acts">
+        <button data-role-search="${i}">Open as its own search</button>
+        <button data-role-photo="${i}">Search with a mood photo</button>
+      </div>`;
+    const not = role.not_searched.length
+      ? `<p class="brief-not">Not checked by the search: ${role.not_searched.map(esc).join(' · ')}</p>` : '';
+    let body;
+    if (!r.results) {
+      body = `<div class="hint">This role's search failed: ${esc(r.error || 'unknown error')}. Open it as its own search to try again.</div>`;
+    } else {
+      const d = r.results;
+      const looks = (d.requirements || [])
+        .filter(q => q.requirement.strength !== 'prefer')
+        // Gender, age and height already show as the column filters above.
+        .filter(q => !/^(gender|age|height)([ .]|$)/.test(q.requirement.facet))
+        .filter(q => !(d.intent.country && q.requirement.facet === 'location.country'))
+        .map(q => (q.requirement.strength === 'avoid' ? 'no ' : '') + `${q.requirement.facet.replace(/\./g, ' ')}: ${q.requirement.value}`)
+        .filter((label, k, all) => all.indexOf(label) === k);
+      const chips = d.applied.map(a => a.label).concat(looks);
+      const applied = `<div class="applied">${chips.map(label => `<span class="c"><b>${esc(label)}</b></span>`).join('')}<span class="c">${d.count} shown · ${d.eligible} of ${d.total} eligible</span></div>`;
+      const unrecorded = (d.unknown_looks || []).length
+        ? `<div class="hint">No talent has <b>${d.unknown_looks.map(esc).join('</b>, <b>')}</b> on record yet. Everyone shown needs it confirmed.</div>` : '';
+      const more = d.talents.length > BRIEF_SHOWN
+        ? `<p class="brief-more">${d.talents.length - BRIEF_SHOWN} more: open it as its own search to see them all.</p>` : '';
+      body = d.talents.length
+        ? applied + unrecorded + `<div class="grid">${d.talents.slice(0, BRIEF_SHOWN).map(card).join('')}</div>` + more
+        : applied + unrecorded + `<div class="hint">No talent matches this role. Open it as its own search to loosen it.</div>`;
+    }
+    return `<section class="brief-role" aria-label="${esc(role.title)}">
+        <div class="brief-role-head"><h2>${esc(role.title)}</h2>${people ? `<span class="n">${esc(people)}</span>` : ''}</div>
+        <p class="brief-search">${esc(role.search)}</p>
+        ${not}${acts}${body}
+      </section>`;
+  }).join('');
+}
+
 async function run() {
+  if (briefMode()) return runBrief();
   const p = params();
   const phrase = p.get('q') || '';
   const token = ++inFlight;
@@ -911,17 +1124,32 @@ document.addEventListener('click', e => {
     t.setAttribute('aria-expanded', String(!open));
     return;
   }
-  if (t.id === 'modeDescribe' || t.id === 'modePhoto') {
-    const photo = t.id === 'modePhoto';
-    $('modePhoto').setAttribute('aria-pressed', String(photo));
-    $('modeDescribe').setAttribute('aria-pressed', String(!photo));
-    $('photoField').hidden = !photo;
-    $('describeField').hidden = photo;
+  if (t.id === 'modeDescribe' || t.id === 'modePhoto' || t.id === 'modeBrief') {
+    setMode(t.id.slice(4));
+    return;
+  }
+  if (t.dataset.roleSearch !== undefined) {
+    const role = briefRoles[Number(t.dataset.roleSearch)];
+    if (!role) return;
+    setMode('Describe');
+    $('q').value = role.search;
+    run();
+    return;
+  }
+  if (t.dataset.rolePhoto !== undefined) {
+    const role = briefRoles[Number(t.dataset.rolePhoto)];
+    if (!role) return;
+    setMode('Photo');
+    clearPhoto();
+    $('photoNote').value = role.search;
+    $('countRow').hidden = true; $('applied').innerHTML = '';
+    $('out').innerHTML = `<div class="state"><h2>Drop the mood photo for “${esc(role.title)}”</h2><p>The role's wishes are in “Add details”. Talents who match them and look most like the photo come first.</p></div>`;
     return;
   }
 });
 
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run(); });
+$('briefText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run(); });
 $('photoNote').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
 $('photoInput').addEventListener('change', e => usePhoto(e.target.files[0]));
 ['dragenter', 'dragover'].forEach(type => $('dropzone').addEventListener(type, e => { e.preventDefault(); $('dropzone').classList.add('over'); }));

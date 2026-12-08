@@ -4,10 +4,10 @@ use super::contracts::{TraitExtractor, TraitRepository};
 
 /// Bump when an analyzer prompt or the section rules change, so stored traits can be told apart
 /// and re-run.
-pub const ANALYSIS_VERSION: &str = "traits-v3";
+pub const ANALYSIS_VERSION: &str = "traits-v7";
 
 /// Photos per talent sent to the vision analyzer.
-const PHOTOS_PER_TALENT: usize = 8;
+pub const PHOTOS_PER_TALENT: usize = 8;
 
 /// What analyzing one talent produced, per section, for the command's report.
 #[derive(Debug, Default)]

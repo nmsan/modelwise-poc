@@ -28,6 +28,14 @@ impl TraitRepository for NoTraits {
         Ok(vec![])
     }
 
+    async fn holding_facets(&self, _f: &[String], _e: &[i64], _m: f64) -> laravel::Result<Vec<i64>> {
+        Ok(vec![])
+    }
+
+    async fn photo_read(&self) -> laravel::Result<Vec<i64>> {
+        Ok(vec![])
+    }
+
     async fn holders(
         &self,
         _trait_ids: &[i64],

@@ -193,6 +193,12 @@ pub fn value_key(value: &str) -> String {
         .collect::<String>()
         .to_lowercase()
         .split_whitespace()
+        // One spelling, so "gray t-shirt" finds "grey t-shirt": analyzers write both.
+        .map(|word| match word {
+            "grey" => "gray",
+            "greyish" => "grayish",
+            other => other,
+        })
         .collect::<Vec<_>>()
         .join(" ")
         .trim_matches(|c: char| !c.is_alphanumeric())
@@ -297,22 +303,93 @@ impl ResolvedRequirement {
 /// Below this, a trait is too unsure to include or exclude anyone on. It still ranks.
 pub const FILTER_CONFIDENCE: f64 = 0.5;
 
-/// What the request's named looks demand, in registry ids.
+/// What not holding a trait says about a talent, by facet.
 ///
-/// A talent is shown only when, for every entry in `required`, they hold one of its ids, and they
-/// hold none of `ruled_out`. An empty entry in `required` is a look nobody in the registry has,
-/// so nobody can be shown.
+/// Only what is recorded can rule a talent out. A missing value is "unknown", never "no": a
+/// talent with no driver's licence on record may well have one, and is shown to be confirmed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Absence {
+    /// One value per person (hair length, eye colour, body size, country): holding a different
+    /// value rules them out; holding none is unknown.
+    OtherValueRulesOut,
+    /// Read from photos (outfits, tattoo placement): when their photos were read and it was not
+    /// seen, it is not there; without read photos it is unknown.
+    UnseenRulesOut,
+    /// Everything else (skills, languages, licences, experience): never recorded means unknown.
+    Unknown,
+}
+
+pub fn absence(facet: &str) -> Absence {
+    const ONE_VALUE: &[&str] = &[
+        "hair.", "eye.", "face.", "facial.hair", "body.size", "height.", "age.", "gender",
+        "tattoos", "piercings", "glasses", "location.", "ethnicity", "look.type", "looks.type",
+        "skin.",
+    ];
+    const SEEN: &[&str] = &["wearing.", "tattoo.", "piercing."];
+
+    if SEEN.iter().any(|prefix| facet.starts_with(prefix)) {
+        Absence::UnseenRulesOut
+    } else if ONE_VALUE.iter().any(|prefix| facet == prefix.trim_end_matches('.') || facet.starts_with(prefix)) {
+        Absence::OtherValueRulesOut
+    } else {
+        Absence::Unknown
+    }
+}
+
+/// What the request's named looks demand, in registry ids and facets.
+///
+/// A required look is met by holding one of its ids. A talent is left out only when their record
+/// says they do not have it (see [`Absence`]); one with nothing recorded is shown, flagged to
+/// confirm. A ruled-out look leaves out whoever has it, unless another source says they do not:
+/// then they are shown with the disagreement flagged, so the caster decides.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TraitFilter {
     pub required: Vec<RequiredLook>,
-    pub ruled_out: Vec<i64>,
+    pub ruled_out: Vec<RequiredLook>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RequiredLook {
-    /// How the look reads, for telling the caster which one nobody has.
+    /// How the look reads: "driver's licence", "hair length: long or hair length: very long".
     pub label: String,
     pub trait_ids: Vec<i64>,
+    /// Every facet a way of having it lives in, to find who holds something else there.
+    pub facets: Vec<String>,
+}
+
+impl RequiredLook {
+    /// How absence is read for this look: the strictest rule among its facets.
+    pub fn absence(&self) -> Absence {
+        let rules: Vec<Absence> = self.facets.iter().map(|f| absence(f)).collect();
+
+        if rules.contains(&Absence::UnseenRulesOut) {
+            Absence::UnseenRulesOut
+        } else if rules.contains(&Absence::OtherValueRulesOut) {
+            Absence::OtherValueRulesOut
+        } else {
+            Absence::Unknown
+        }
+    }
+
+    fn add(&mut self, resolved: &ResolvedRequirement) {
+        self.trait_ids.extend(resolved.trait_ids());
+
+        for facet in std::iter::once(&resolved.requirement.facet).chain(resolved.matches.iter().map(|m| &m.facet)) {
+            if !self.facets.contains(facet) {
+                self.facets.push(facet.clone());
+            }
+        }
+    }
+
+    fn of(resolved: &ResolvedRequirement) -> Self {
+        let mut look = Self {
+            label: resolved.requirement.label(),
+            trait_ids: vec![],
+            facets: vec![],
+        };
+        look.add(resolved);
+        look
+    }
 }
 
 impl TraitFilter {
@@ -320,7 +397,7 @@ impl TraitFilter {
     /// colour); those are left to the column, which covers talents not analyzed yet.
     pub fn from(requirements: &[ResolvedRequirement], enforced: impl Fn(&str) -> bool) -> Self {
         let mut required: Vec<(Option<String>, RequiredLook)> = Vec::new();
-        let mut ruled_out = Vec::new();
+        let mut ruled_out: Vec<RequiredLook> = Vec::new();
 
         // A group is one wish: when a column decides any way of having it ("white skin" is the
         // ethnicity column, or look.type white), the column decides the whole wish.
@@ -341,9 +418,8 @@ impl TraitFilter {
 
             match requirement.strength {
                 Strength::Prefer => {}
-                Strength::Avoid => ruled_out.extend(resolved.trait_ids()),
+                Strength::Avoid => ruled_out.push(RequiredLook::of(resolved)),
                 Strength::Must => {
-                    let ids: Vec<i64> = resolved.trait_ids().collect();
                     let grouped = requirement.group.as_ref().and_then(|group| {
                         required
                             .iter_mut()
@@ -354,15 +430,9 @@ impl TraitFilter {
                         Some((_, look)) => {
                             look.label.push_str(" or ");
                             look.label.push_str(&requirement.label());
-                            look.trait_ids.extend(ids);
+                            look.add(resolved);
                         }
-                        None => required.push((
-                            requirement.group.clone(),
-                            RequiredLook {
-                                label: requirement.label(),
-                                trait_ids: ids,
-                            },
-                        )),
+                        None => required.push((requirement.group.clone(), RequiredLook::of(resolved))),
                     }
                 }
             }
@@ -378,7 +448,7 @@ impl TraitFilter {
         self.required.is_empty() && self.ruled_out.is_empty()
     }
 
-    /// The looks nobody in the registry has: with any of these, there is no result.
+    /// Required looks no talent has on record yet: everyone shown for them is still to confirm.
     pub fn unknown(&self) -> Vec<String> {
         self.required
             .iter()
@@ -395,6 +465,8 @@ pub struct HeldTrait {
     pub confidence: f64,
     pub self_reported: bool,
     pub section: String,
+    /// What the analyzer saw or read, such as "sunglasses worn in photo 5".
+    pub evidence: Option<String>,
 }
 
 /// What a candidate scored on traits, and why.
@@ -406,6 +478,10 @@ pub struct TraitScore {
     /// Human-readable reasons, best first: "face nose: small (photo, 0.8)".
     pub matched: Vec<String>,
     pub avoided: Vec<String>,
+    /// Required looks this talent has nothing recorded for: shown, to confirm with them.
+    pub unconfirmed: Vec<String>,
+    /// Ruled-out looks one source says they have and another says they do not.
+    pub conflicts: Vec<String>,
 }
 
 /// Score one talent's traits against a resolved request.
@@ -445,12 +521,17 @@ pub fn score_traits(requirements: &[ResolvedRequirement], held: &[HeldTrait]) ->
             continue;
         };
 
-        let reason = format!(
+        // The evidence after " — " says where it was seen, so a caster can check it.
+        let mut reason = format!(
             "{} ({}, {:.1})",
             label(&entry.facet, &entry.value),
             held.section,
             held.confidence
         );
+        if let Some(evidence) = held.evidence.as_deref().filter(|e| !e.trim().is_empty()) {
+            reason.push_str(" — ");
+            reason.push_str(evidence.trim());
+        }
 
         if requirement.requirement.strength == Strength::Avoid {
             lost += strength * requirement.requirement.strength.weight();
@@ -472,6 +553,7 @@ pub fn score_traits(requirements: &[ResolvedRequirement], held: &[HeldTrait]) ->
         score: share - penalty,
         matched,
         avoided,
+        ..TraitScore::default()
     }
 }
 
@@ -576,4 +658,45 @@ fn lenient_scale<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Op
         Some(serde_json::Value::String(s)) => s.trim().parse::<f64>().ok().map(|n| n.round() as u8),
         _ => None,
     })
+}
+
+/// One body, judged on its own on a size scale (see the extractor's BODY prompt).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct BodyReading {
+    /// 1 very slim to 5 plus size; `None` when no photo showed enough of the body.
+    #[serde(default, deserialize_with = "lenient_scale")]
+    pub size: Option<u8>,
+    /// The photos it was judged from, for evidence.
+    #[serde(default)]
+    pub photos: Vec<serde_json::Value>,
+}
+
+impl BodyReading {
+    /// A `body.size` trait. The ends of the scale are the clearest calls.
+    pub fn traits(&self) -> Vec<Trait> {
+        let (value, confidence) = match self.size {
+            Some(1) => ("very slim", 0.9),
+            Some(2) => ("slim", 0.7),
+            Some(3) => ("average", 0.7),
+            Some(4) => ("curvy", 0.8),
+            Some(5) => ("plus size", 0.9),
+            _ => return vec![],
+        };
+
+        let photos: Vec<String> = self
+            .photos
+            .iter()
+            .filter_map(|p| p.as_u64().map(|n| n.to_string()).or_else(|| p.as_str().map(str::to_string)))
+            .collect();
+        let evidence = match photos.len() {
+            0 => "body size judged from the photos".to_string(),
+            1 => format!("body size judged in photo {}", photos[0]),
+            _ => format!("body size judged in photos {}", photos.join(", ")),
+        };
+
+        vec![Trait {
+            confidence,
+            ..Trait::new("body.size", value, TraitKind::Appearance, Section::Photos).evidence(evidence)
+        }]
+    }
 }

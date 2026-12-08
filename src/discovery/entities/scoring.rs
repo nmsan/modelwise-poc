@@ -188,6 +188,8 @@ pub fn fuse_with_traits(
                     traits: trait_part,
                     matched: trait_score.matched,
                     avoided: trait_score.avoided,
+                    unconfirmed: trait_score.unconfirmed,
+                    conflicts: trait_score.conflicts,
                 },
                 candidate,
             )
@@ -217,6 +219,8 @@ pub fn fuse_with_traits(
             trait_part: round(parts.traits),
             matched_traits: parts.matched,
             avoided_traits: parts.avoided,
+            unconfirmed_traits: parts.unconfirmed,
+            conflicting_traits: parts.conflicts,
             ranked,
         })
         .collect()
@@ -232,6 +236,8 @@ struct Parts {
     traits: f64,
     matched: Vec<String>,
     avoided: Vec<String>,
+    unconfirmed: Vec<String>,
+    conflicts: Vec<String>,
 }
 
 fn round(value: f64) -> f64 {

@@ -29,6 +29,7 @@ fn held(id: i64, confidence: f64) -> HeldTrait {
         confidence,
         self_reported: false,
         section: "photos".into(),
+        evidence: None,
     }
 }
 
@@ -38,6 +39,7 @@ fn keys_are_canonical() {
     assert_eq!(facet_key("face_nose"), "face.nose");
     assert_eq!(value_key("Surf 🏄"), "surf");
     assert_eq!(value_key("  Strawberry   Blonde "), "strawberry blonde");
+    assert_eq!(value_key("Light Grey T-shirt"), "light gray t-shirt");
 }
 
 #[test]
@@ -232,7 +234,8 @@ fn grouped_requirements_are_alternatives_and_column_facets_are_left_out() {
 
     assert_eq!(filter.required.len(), 1, "one look, two ways to have it; gender left to the column");
     assert_eq!(filter.required[0].trait_ids, [1, 2]);
-    assert_eq!(filter.ruled_out, [5]);
+    assert_eq!(filter.required[0].facets, ["hair.length", "hair.style"]);
+    assert_eq!(filter.ruled_out[0].trait_ids, [5]);
     assert!(filter.unknown().is_empty());
 }
 
@@ -317,5 +320,165 @@ fn typed_words_win_over_what_a_photo_shows() {
     assert_eq!(
         read,
         [("hair.length", "long", Strength::Must), ("facial.hair", "full beard", Strength::Prefer)]
+    );
+}
+
+#[test]
+fn what_a_reference_photo_model_wears_is_not_asked_for() {
+    let mut intent = app::discovery::entities::Intent::default();
+
+    intent.prefer_pictured(&[
+        Trait::new("wearing.outfit", "black suit", TraitKind::Appearance, Section::Photos),
+        Trait::new("facial.hair", "full beard", TraitKind::Appearance, Section::Photos),
+    ]);
+
+    let facets: Vec<&str> = intent.traits.iter().map(|t| t.facet.as_str()).collect();
+    assert_eq!(facets, ["facial.hair"]);
+}
+
+#[test]
+fn a_match_says_where_it_was_seen() {
+    let requirements = [requirement("wearing.accessory", "sunglasses", Strength::Must, &[7])];
+    let seen = HeldTrait {
+        evidence: Some("sunglasses worn in photo 5".into()),
+        ..held(7, 0.9)
+    };
+
+    let score = score_traits(&requirements, &[seen]);
+
+    assert_eq!(
+        score.matched,
+        ["wearing accessory: sunglasses (photos, 0.9) — sunglasses worn in photo 5"]
+    );
+}
+
+#[test]
+fn a_garment_keeps_only_the_colours_typed_and_alike_requirements_are_alternatives() {
+    let must = |facet: &str, value: &str| TraitRequirement {
+        facet: facet.into(),
+        value: value.into(),
+        strength: Strength::Must,
+        group: None,
+    };
+    let mut intent = app::discovery::entities::Intent {
+        traits: vec![
+            must("wearing.outfit", "black suit"),
+            must("wearing.outfit", "dark suit"),
+            must("wearing.top", "white shirt"),
+            must("gender", "male"),
+        ],
+        ..Default::default()
+    };
+
+    intent.as_asked("someone in a suit and a white shirt");
+
+    let read: Vec<(&str, &str, Option<&str>)> = intent
+        .traits
+        .iter()
+        .map(|t| (t.facet.as_str(), t.value.as_str(), t.group.as_deref()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("wearing.outfit", "suit", None),
+            ("wearing.top", "white shirt", None),
+            ("gender", "male", None),
+        ],
+        "both suits are one plain suit; the typed white stays"
+    );
+
+    let mut hair = app::discovery::entities::Intent {
+        traits: vec![must("hair.color", "red"), must("hair.color", "auburn")],
+        ..Default::default()
+    };
+    hair.as_asked("red or auburn hair");
+    assert!(hair.traits.iter().all(|t| t.group.as_deref() == Some("hair.color options")));
+}
+
+#[test]
+fn a_body_reading_becomes_a_size_with_its_photos() {
+    use app::discovery::entities::BodyReading;
+
+    let fuller: BodyReading =
+        serde_json::from_value(serde_json::json!({ "size": 4, "photos": [2, 3] })).unwrap();
+    let traits = fuller.traits();
+    assert_eq!((traits[0].facet.as_str(), traits[0].value.as_str()), ("body.size", "curvy"));
+    assert_eq!(traits[0].evidence.as_deref(), Some("body size judged in photos 2, 3"));
+
+    let face_only: BodyReading = serde_json::from_value(serde_json::json!({ "size": null })).unwrap();
+    assert!(face_only.traits().is_empty());
+}
+
+#[test]
+fn absence_rules_out_only_what_a_record_says() {
+    use app::discovery::entities::{Absence, absence};
+
+    assert_eq!(absence("hair.length"), Absence::OtherValueRulesOut, "short hair is not long");
+    assert_eq!(absence("ethnicity"), Absence::OtherValueRulesOut);
+    assert_eq!(absence("wearing.bottom"), Absence::UnseenRulesOut, "read photos without shorts");
+    assert_eq!(absence("license.driving"), Absence::Unknown, "never asked is not a no");
+    assert_eq!(absence("language"), Absence::Unknown);
+    assert_eq!(absence("skill"), Absence::Unknown);
+}
+
+#[test]
+fn reading_a_brief_softens_impressions_and_expands_regions() {
+    let must = |facet: &str, value: &str| TraitRequirement {
+        facet: facet.into(),
+        value: value.into(),
+        strength: Strength::Must,
+        group: None,
+    };
+    let mut intent = app::discovery::entities::Intent {
+        traits: vec![must("personality", "charismatic"), must("location.region", "benelux")],
+        ethnicity: Some("middle-eastern".into()),
+        ..Default::default()
+    };
+
+    intent.as_asked("charismatic woman based in the Benelux");
+    intent.release_sparse_columns();
+
+    assert_eq!(intent.traits[0].strength, Strength::Prefer, "an impression never filters");
+    let countries: Vec<&str> = intent
+        .traits
+        .iter()
+        .filter(|t| t.facet == "location.country")
+        .map(|t| t.value.as_str())
+        .collect();
+    assert_eq!(countries, ["belgium", "netherlands", "luxembourg"]);
+    assert_eq!(intent.ethnicity, None, "the sparse column no longer filters alone");
+    assert!(intent.traits.iter().any(|t| t.facet == "looks.type" && t.value == "middle eastern"));
+}
+
+#[test]
+fn the_parser_shapes_are_forgiven_and_languages_stay_both_required() {
+    let mut intent: app::discovery::entities::Intent = serde_json::from_value(serde_json::json!({
+        "traits": [
+            { "facet": "hair.color", "value": ["brown", "black"], "strength": "must" },
+            { "facet": "age", "value": 16, "strength": "must" },
+            { "facet": "language", "value": "dutch", "strength": "must" },
+            { "facet": "language", "value": "english", "strength": "must" },
+            { "value": "no facet, dropped" }
+        ]
+    }))
+    .unwrap();
+
+    intent.as_asked("dark hair, speaks Dutch and English");
+
+    let read: Vec<(&str, &str, Option<&str>)> = intent
+        .traits
+        .iter()
+        .map(|t| (t.facet.as_str(), t.value.as_str(), t.group.as_deref()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("hair.color", "brown", Some("hair.color options")),
+            ("hair.color", "black", Some("hair.color options")),
+            ("age", "16", None),
+            ("language", "dutch", None),
+            ("language", "english", None),
+        ],
+        "a list is one either/or wish; two languages are both needed"
     );
 }
